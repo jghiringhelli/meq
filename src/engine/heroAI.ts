@@ -234,17 +234,24 @@ function foeLoss(s: GameState, cat: Catalog, hero: HeroState, loc: LocationId): 
   const known = (s.map.revealedMonstersAt ?? []).includes(loc);
   if (!foes.length && (s.map.rumorsAt?.[loc] ?? 0) > 0 && !known) foes.push({ health: 3, strength: 4 });
   if (!foes.length) return 0;
-  // Best attack cards he can afford: strength is the per-fight spending budget.
-  const budget = heroStat(cat, hero, 'strength');
-  const atk: number[] = [];
+  // Preparation (rulebook): agility is spent on drawing cards OR kept as extra strength,
+  // so it both widens the pool of attack cards and raises the spending budget; it is
+  // also what lets a hero leave a minor fight with MORE cards than he entered with.
+  const agi = heroStat(cat, hero, 'agility');
+  const budget = heroStat(cat, hero, 'strength') + agi / 2;
+  const cards: { atk: number; cost: number }[] = [];
   for (const cid of hero.hand) {
     const c = cat.combatCards[cid];
-    if (c && c.attack > 0) atk.push(c.attack);
+    if (c && c.attack > 0) cards.push({ atk: c.attack, cost: Math.max(1, c.strengthCost) });
   }
-  atk.sort((a, b) => b - a);
-  const used = atk.slice(0, Math.max(1, Math.min(4, budget >> 1)));
-  const avgAtk = used.length ? Math.max(1, used.reduce((n, a) => n + a, 0) / used.length) : 1;
-  const ease = heroStat(cat, hero, 'agility') >= 4 ? 0.75 : 1;
+  cards.sort((a, b) => b.atk / b.cost - a.atk / a.cost);
+  let spent = 0, total = 0, n = 0;
+  for (const c of cards) {
+    if (spent + c.cost > budget) continue;
+    spent += c.cost; total += c.atk; n++;
+  }
+  const avgAtk = n ? Math.max(1, total / n) : 1;
+  const ease = Math.max(0.45, 1 - 0.14 * agi);
   let loss = 0;
   for (const f of foes) {
     const bouts = Math.min(6, Math.ceil(f.health / avgAtk));
@@ -252,6 +259,14 @@ function foeLoss(s: GameState, cat: Catalog, hero: HeroState, loc: LocationId): 
   }
   return loss;
 }
+
+/** Cards a Rest would actually give back: the rest pool is recycled anywhere; real
+ *  damage heals only in a Haven (Beravor heals anywhere). Resting also pushes Sauron's
+ *  laggard marker one space, so it must be worth it. */
+function restGain(_cat: Catalog, hero: HeroState, atHaven: boolean): number {
+  return hero.discard.length + (atHaven || hero.id === 'beravor' ? hero.damagePool.length : 0);
+}
+const MIN_REST_GAIN = 3;
 
 function nodePenalty(s: GameState, cat: Catalog, loc: LocationId, hero: HeroState): number {
   let p = 0;
@@ -341,12 +356,13 @@ const RECOVER_LIFE = 8;
 function planRecover(s: GameState, cat: Catalog, hero: HeroState, reserve = 0): HeroAction | null {
   if (hero.life - reserve > (hero.id === 'thalin' ? RECOVER_LIFE - 2 : RECOVER_LIFE)) return null;
   const inHaven = cat.locations[hero.location].kind === 'haven';
-  const damage = hero.damagePool.length, wear = hero.discard.length;
-  if (damage + wear === 0) return null;
+  const here = restGain(cat, hero, inHaven), atHaven = restGain(cat, hero, true);
   const canRest = !hero.hasMovedThisTurn && !hero.restedThisTurn;
-  const needsHaven = damage >= 2 && damage * 2 >= wear;
-  if (canRest && (hero.id === 'beravor' || (needsHaven ? inHaven : wear >= 1 || inHaven))) return { kind: 'rest' };
-  if (needsHaven && !inHaven && !hero.hasMovedThisTurn && hero.hand.length > 0) {
+  const critical = hero.life <= 4;
+  // Rest only when it hands back enough cards to pay for the marker it advances.
+  if (canRest && here >= (critical ? 1 : MIN_REST_GAIN)) return { kind: 'rest' };
+  // Real damage that only a Haven heals is worth the walk when that is most of the gain.
+  if (!inHaven && !hero.hasMovedThisTurn && atHaven - here >= MIN_REST_GAIN && hero.hand.length > 0) {
     const back = legalStepToward(s, cat, hero, nearestHavens(cat));
     if (back) return { kind: 'move', to: back };
   }
@@ -698,6 +714,67 @@ function restAdvancesThreatB(s: GameState): boolean {
   return Math.min(st.yellow, st.red, st.black) >= SHADOW_FALLS - 3;
 }
 
+/** Hop distance from every location to the nearest of `targets` (plain BFS). */
+function hopField(cat: Catalog, targets: Iterable<LocationId>): Map<LocationId, number> {
+  const dist = new Map<LocationId, number>();
+  let frontier: LocationId[] = [];
+  for (const t of targets) { dist.set(t, 0); frontier.push(t); }
+  while (frontier.length) {
+    const next: LocationId[] = [];
+    for (const id of frontier) {
+      for (const e of neighbors(cat, id)) {
+        const nb = otherEnd(e, id);
+        if (!dist.has(nb)) { dist.set(nb, dist.get(id)! + 1); next.push(nb); }
+      }
+    }
+    frontier = next;
+  }
+  return dist;
+}
+
+const centralityCache = new WeakMap<Catalog, { id: LocationId; score: number }[]>();
+/** Havens ranked by how close they sit to the places a plot may be laid (every plot
+ *  slot): the staging posts from which a hero can answer any plot soonest. */
+function rankedPosts(cat: Catalog): { id: LocationId; score: number }[] {
+  let r = centralityCache.get(cat);
+  if (r) return r;
+  const slots = Object.values(cat.locations).filter((l) => l.plotSlot).map((l) => l.id);
+  const havens = Object.values(cat.locations).filter((l) => l.kind === 'haven').map((l) => l.id);
+  r = havens.map((h) => {
+    const f = hopField(cat, [h]);
+    return { id: h, score: slots.reduce((n, sl) => n + (f.get(sl) ?? 9), 0) / Math.max(1, slots.length) };
+  }).sort((a, b) => a.score - b.score);
+  centralityCache.set(cat, r);
+  return r;
+}
+
+/** The Haven this hero should stage at while no plot calls him: a central Haven, with
+ *  the party spread across different ones so they cover different plots. Pure function
+ *  of shared state, so every hero derives the same assignment. */
+function postFor(s: GameState, cat: Catalog, hero: HeroState): LocationId {
+  const posts = rankedPosts(cat).slice(0, 5).map((p) => p.id);
+  const taken = new Set<LocationId>();
+  const heroes = s.heroes.filter((h) => h.status === 'active').slice().sort((a, b) => (a.id < b.id ? -1 : 1));
+  const dist = new Map(heroes.map((h) => [h.id, hopField(cat, [h.location])]));
+  const pairs: { h: HeroId; p: LocationId; d: number }[] = [];
+  for (const h of heroes) for (const p of posts) pairs.push({ h: h.id, p, d: dist.get(h.id)!.get(p) ?? 99 });
+  pairs.sort((a, b) => a.d - b.d);
+  const assigned = new Map<HeroId, LocationId>();
+  for (const pr of pairs) {
+    if (assigned.has(pr.h) || taken.has(pr.p)) continue;
+    assigned.set(pr.h, pr.p); taken.add(pr.p);
+  }
+  return assigned.get(hero.id) ?? posts[0];
+}
+
+/** Keep only the goals worth the detour: close to the hero's post (so favor is gathered
+ *  on the way, not across the map), unless they are right next to him. */
+function nearPost(s: GameState, cat: Catalog, hero: HeroState, goals: Set<LocationId>, radius: number): Set<LocationId> {
+  const post = hopField(cat, [postFor(s, cat, hero)]);
+  const here = hopField(cat, [hero.location]);
+  return new Set([...goals].filter((g) => (post.get(g) ?? 99) <= radius || (here.get(g) ?? 99) <= 1));
+}
+
 /** Favor is the currency that breaks plots, and plots are the win path, so the
  *  heroes must bank favor. Favor tokens sit on the board (every Haven starts with
  *  one; event cards add more). This retrieves the token underfoot, or — when
@@ -715,7 +792,7 @@ function planEarnFavor(s: GameState, cat: Catalog, hero: HeroState): HeroAction 
       if (cs.some((c) => !consultWouldCorrupt(s, c))) tokenLocs.push(l as LocationId);
     }
   }
-  const targets = new Set(tokenLocs);
+  const targets = nearPost(s, cat, hero, new Set(tokenLocs), 6);
   targets.delete(hero.location);
   if (!targets.size) return null;
   const step = legalStepToward(s, cat, hero, targets);
@@ -745,7 +822,8 @@ function planPrepare(s: GameState, cat: Catalog, hero: HeroState, rng: Rng): Her
     }
   }
   goals.delete(hero.location);
-  const toGoal = goals.size ? legalStepToward(s, cat, hero, goals) : null;
+  const near = nearPost(s, cat, hero, goals, 4);
+  const toGoal = near.size ? legalStepToward(s, cat, hero, near) : null;
   if (toGoal) return { kind: 'move', to: toGoal };
   const questLocs = Object.entries(s.map.questAt ?? {})
     .filter(([, ids]) => ids.includes(hero.id)).map(([l]) => l as LocationId);
@@ -755,11 +833,9 @@ function planPrepare(s: GameState, cat: Catalog, hero: HeroState, rng: Rng): Her
   questGoals.delete(hero.location);
   const toQuest = healthy && questGoals.size ? legalStepToward(s, cat, hero, questGoals) : null;
   if (toQuest) return { kind: 'move', to: toQuest };
-  // Nothing to collect: approach the places Sauron's plots are tied to.
-  const plotZones = new Set<LocationId>(
-    cat.plots.map((p) => p.affects as LocationId).filter((l) => !!l && !!cat.locations[l] && l !== hero.location),
-  );
-  const toZone = plotZones.size ? legalStepToward(s, cat, hero, plotZones) : null;
+  // Nothing to collect: stage at this hero's post, ready to answer wherever a plot lands.
+  const post = postFor(s, cat, hero);
+  const toZone = post !== hero.location ? legalStepToward(s, cat, hero, new Set([post])) : null;
   return toZone ? { kind: 'move', to: toZone } : null;
 }
 
@@ -901,6 +977,9 @@ export const missionAware: HeroStrategy = {
     } else if (plot0 && plot0.kind === 'move' && plot0.plan) {
       const trip = projectTrip(s, cat, hero, new Set(plot0.plan.targets));
       reserve = Math.min(8, Math.round(trip.loss));
+      // A trip whose fights alone would exhaust the life pool is not a plan, however
+      // valuable the plot: pick it up again once recovered.
+      if (trip.loss >= hero.life && hero.life > 0) plot = null;
     }
     // Arrived at a Haven this turn: stop there. Cards in hand are the heroes' only
     // resource, and a haven is safe (no Shadow cards, better location cards, rest/heal).
@@ -917,18 +996,10 @@ export const missionAware: HeroStrategy = {
     // damage) and, if he cannot, simply stops here rather than walking into the fight.
     // Thalin the dwarf keeps fighting on even without killing his foe, so he tolerates more.
     if (!held && plot && plot.kind === 'move' && fightAhead(s, hero, plot.to)) {
-      if (hero.life <= (hero.id === 'thalin' ? LOW_LIFE - 2 : LOW_LIFE)) {
-        const canRest = !hero.hasMovedThisTurn && !hero.restedThisTurn;
-        const damage = hero.damagePool.length, wear = hero.discard.length;
-        // Mostly wear (rest pool) -> a plain rest recycles it anywhere. Real damage
-        // -> only a Haven rest heals it, so it is worth the trip.
-        const needsHeal = damage >= 2 && damage * 2 >= wear;
-        // Beravor heals anywhere when resting (or trains if unhurt), so she always rests.
-        if (canRest && (hero.id === 'beravor' ? damage + wear >= 1 : needsHeal ? inHaven : wear >= 1 || damage >= 1)) return { kind: 'rest' };
-        if (needsHeal && !inHaven && !hero.hasMovedThisTurn) {
-          const back = legalStepToward(s, cat, hero, nearestHavens(cat));
-          if (back) return { kind: 'move', to: back };
-        }
+      const loss = Math.round(foeLoss(s, cat, hero, plot.to));
+      if (hero.life - loss <= LOW_LIFE - 2 || hero.life <= (hero.id === 'thalin' ? LOW_LIFE - 2 : LOW_LIFE)) {
+        const heal = planRecover(s, cat, hero, loss);
+        if (heal) return heal;
         if (hero.hasMovedThisTurn && !sauronThreatUrgent(s)) return { kind: 'end' };
       }
     }
@@ -986,8 +1057,6 @@ export const missionAware: HeroStrategy = {
 /** Hand size above which sitting out is no longer free: Storms of Mordor-style effects
  *  strip a hand down to five, so a swollen hand is a liability, not savings. */
 const IDLE_HAND_MAX = 8;
-/** Havens in the heart of the action (Rohan and Gondor): the idle hero drifts there. */
-const ZONE_HAVENS = new Set<LocationId>(['minas-tirith', 'edoras']);
 
 /** Tertiary play, when no plot or mission step applies: get stronger for the next
  *  plot. A hero with nothing worth doing sits still in a safe place and draws a bigger
@@ -997,12 +1066,12 @@ const ZONE_HAVENS = new Set<LocationId>(['minas-tirith', 'edoras']);
 function idlePlay(s: GameState, cat: Catalog, hero: HeroState): HeroAction {
   const inHaven = cat.locations[hero.location].kind === 'haven';
   const streak = hero.idleStreak ?? 0;
-  if (inHaven && !hero.hasMovedThisTurn && !hero.restedThisTurn
-      && (hero.corruption > 0 || hero.damagePool.length > 0 || hero.discard.length > 1)) return { kind: 'rest' };
+  if (inHaven && !hero.hasMovedThisTurn && !hero.restedThisTurn && restGain(cat, hero, true) >= MIN_REST_GAIN) return { kind: 'rest' };
   const healthy = hero.life > LOW_LIFE;
   // Drift toward the action zone while healthy and not already in it.
-  if (healthy && !ZONE_HAVENS.has(hero.location) && !hero.hasMovedThisTurn) {
-    const step = legalStepToward(s, cat, hero, ZONE_HAVENS);
+  if (healthy && !hero.hasMovedThisTurn) {
+    const post = postFor(s, cat, hero);
+    const step = post !== hero.location ? legalStepToward(s, cat, hero, new Set([post])) : null;
     if (step && !fightAhead(s, hero, step)) return { kind: 'move', to: step };
   }
   if (inHaven && !hero.hasMovedThisTurn && !hero.restedThisTurn && streak < 1 && hero.hand.length <= IDLE_HAND_MAX) {
@@ -1011,7 +1080,7 @@ function idlePlay(s: GameState, cat: Catalog, hero: HeroState): HeroAction {
   if (canExplore(s, cat, hero.id) && healthy && !fightAhead(s, hero, hero.location)) return { kind: 'explore' };
   const step = legalStepToward(s, cat, hero, nearestHavens(cat));
   if (step && !fightAhead(s, hero, step)) return { kind: 'move', to: step };
-  if (!hero.restedThisTurn && !hero.hasMovedThisTurn && (inHaven || hero.discard.length > 1)) return { kind: 'rest' };
+  if (!hero.restedThisTurn && !hero.hasMovedThisTurn && restGain(cat, hero, inHaven) >= MIN_REST_GAIN) return { kind: 'rest' };
   return { kind: 'end', idle: !hero.hasMovedThisTurn };
 }
 
