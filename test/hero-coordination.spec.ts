@@ -98,6 +98,39 @@ describe('hero AI plot priorities', () => {
   });
 });
 describe('hero AI commitment', () => {
+  it('drops a commitment when a more dangerous plot appears that only he can afford', () => {
+    const s = twoHeroGame();
+    s.heroes[0].favor = 4;
+    s.heroes[1].favor = 2; // can afford Gollum (2) but not the Uruk-hai (4)
+    s.heroes[0].location = 'edoras';
+    s.heroes[1].location = 'edoras';
+    s.heroes[0].aiPlan = { key: 'fornost', targets: ['fornost'] };
+    s.sauron.activePlots = [
+      { eventId: 'gollum-is-captured', location: 'fornost' } as any,
+      { eventId: 'rise-of-the-uruk-hai', location: 'rivendell' } as any,
+    ];
+    const t0 = coordinatedPlotTarget(s, cat, s.heroes[0], s.story.sauron);
+    const t1 = coordinatedPlotTarget(s, cat, s.heroes[1], s.story.sauron);
+    expect(has(t0, 'rivendell')).toBe(true);
+    expect(has(t1, 'fornost')).toBe(true);
+  });
+
+  it('pools favor only among heroes whose favor adds up, not just the nearest ones', () => {
+    const s = newGame(cat, 1, ['thalin', 'argalad', 'beravor']);
+    s.story.sauron = { yellow: 6, red: 8, black: 4 };
+    s.heroes[0].location = 'edoras';
+    s.heroes[1].location = 'edoras';
+    s.heroes[2].location = 'rivendell';
+    s.heroes[0].favor = 0; // nearest, but holds nothing
+    s.heroes[1].favor = 2;
+    s.heroes[2].favor = 3; // 2 + 3 covers the cost-5 plot
+    s.sauron.activePlots = [{ eventId: 'saruman-falls-to-corruption', location: 'fornost' } as any];
+    const st = s.story.sauron;
+    expect(has(coordinatedPlotTarget(s, cat, s.heroes[1], st), 'fornost')).toBe(true);
+    expect(has(coordinatedPlotTarget(s, cat, s.heroes[2], st), 'fornost')).toBe(true);
+    expect(coordinatedPlotTarget(s, cat, s.heroes[0], st)).toBeNull();
+  });
+
   it('keeps heading to the plot he set out for even when another becomes more attractive', () => {
     const s = twoHeroGame();
     s.heroes[0].favor = 3;

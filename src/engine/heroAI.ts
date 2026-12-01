@@ -499,18 +499,36 @@ export function coordinatedPlotTarget(
     return d;
   };
 
-  // 1. Split coverage: hand each affordable plot to its nearest still-free hero.
+  // 1. Split coverage: choose the assignment of affordable plots to heroes that covers
+  //    the most danger (then the least walking). Enumerated exhaustively — a handful
+  //    of plots and heroes. A hero already under way keeps a small edge for his plot,
+  //    so the split does not churn step to step, but never at the price of leaving a
+  //    more dangerous plot uncovered.
   const assign = new Map<HeroId, LocationId | null>();
   const used = new Set<HeroId>();
-  for (const p of plots) {
-    let best: HeroState | null = null;
-    let bestD = Infinity;
-    for (const h of activeHeroes) {
-      if (used.has(h.id) || h.favor < p.cost) continue;
-      const d = distTo(h, p.loc);
-      if (d < bestD) { bestD = d; best = h; }
-    }
-    if (best) { assign.set(best.id, p.loc); used.add(best.id); }
+  const claimed = new Set<P>();
+  {
+    const COMMIT_EDGE = 3;
+    let bestScore = -Infinity;
+    let bestPicks: { h: HeroState; p: P }[] = [];
+    const rec = (i: number, taken: Set<HeroId>, score: number, picks: { h: HeroState; p: P }[]) => {
+      if (i === plots.length) {
+        if (score > bestScore) { bestScore = score; bestPicks = picks; }
+        return;
+      }
+      rec(i + 1, taken, score, picks);
+      const p = plots[i];
+      for (const h of activeHeroes) {
+        if (taken.has(h.id) || h.favor < p.cost) continue;
+        const d = distTo(h, p.loc);
+        if (!Number.isFinite(d)) continue;
+        const key = h.aiPlan?.key;
+        const edge = key && key === (p.loc ?? SLOTS_KEY) && h.location !== key ? COMMIT_EDGE : 0;
+        rec(i + 1, new Set([...taken, h.id]), score + p.danger * 1000 - d + edge, [...picks, { h, p }]);
+      }
+    };
+    rec(0, new Set(), 0, []);
+    for (const { h, p } of bestPicks) { assign.set(h.id, p.loc); used.add(h.id); claimed.add(p); }
   }
   if (assign.has(hero.id)) return targetSetFor(assign.get(hero.id)!);
 
@@ -520,16 +538,22 @@ export function coordinatedPlotTarget(
   //    up — a hero irrelevant to the top pooling target may still be one of
   //    the two nearest heroes to a lesser one, and bailing out on the first
   //    miss was silently abandoning those plots to advance uncontested.
-  const partyFavor = activeHeroes
-    .filter((h) => !corruptionBlocksSocial(cat, h))
-    .reduce((n, h) => n + h.favor, 0);
+  const eligible = activeHeroes.filter((h) => !used.has(h.id) && !corruptionBlocksSocial(cat, h) && h.favor > 0);
   for (const p of plots) {
-    if (activeHeroes.some((h) => h.favor >= p.cost)) continue; // someone can solo it
-    if (partyFavor < p.cost) continue; // pooling still can't cover it — bank favor
-    const team = activeHeroes.slice()
-      .sort((a, b) => distTo(a, p.loc) - distTo(b, p.loc))
-      .slice(0, 2);
-    if (team.some((h) => h.id === hero.id)) return targetSetFor(p.loc);
+    if (claimed.has(p) || activeHeroes.some((h) => !used.has(h.id) && h.favor >= p.cost)) continue; // covered, or an unassigned hero can solo it
+    // The smallest meeting whose favor adds up to the cost (the pair or trio that
+    // reaches it soonest) — not simply the two nearest, who may hold too little.
+    let team: HeroState[] | null = null;
+    let teamD = Infinity;
+    const n = eligible.length;
+    for (let mask = 1; mask < (1 << n); mask++) {
+      const sub = eligible.filter((_, i) => mask & (1 << i));
+      if (sub.length < 2 || sub.length > 3) continue;
+      if (sub.reduce((t, h) => t + h.favor, 0) < p.cost) continue;
+      const d = sub.reduce((t, h) => t + distTo(h, p.loc), 0) + sub.length * 0.5;
+      if (d < teamD) { teamD = d; team = sub; }
+    }
+    if (team && Number.isFinite(teamD) && team.some((h) => h.id === hero.id)) return targetSetFor(p.loc);
   }
   // 3. Spare hero with favor in hand: favor has no use beyond breaking plots (and
   //    is easy to lose), so rather than wandering off to farm more, head for the
@@ -968,7 +992,7 @@ export const missionAware: HeroStrategy = {
     // sized up when he left) until the plot is gone or he arrives. The go / recover-
     // first call is made ONCE, before departing, on the cards the trip will burn —
     // never re-made mid-trip just because the trip itself spent cards.
-    const held = plot0 && plot0.kind === 'move' ? heldTargets(s, cat, hero) : null;
+    const held = plot0 && plot0.kind === 'move' && plot0.plan?.key === hero.aiPlan?.key ? heldTargets(s, cat, hero) : null;
     let plot: HeroAction | null = plot0;
     let reserve = 0;
     if (held) {
