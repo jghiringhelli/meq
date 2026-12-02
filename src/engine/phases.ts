@@ -3,7 +3,7 @@
 import type { Catalog, GameState, HeroId, HeroState, LocationId, MonsterId, Terrain, EventCard, Side, CardId, Plot } from './types';
 import { placeCharacterUnique, removeCharacter } from './characters';
 import { STORY_FINALE, SHADOW_FALLS } from './types';
-import { clone, legalMoves, findMovementCard, discardFromHand, validateMovePayment, ambushPending, advanceLeftmostMarker, gameStage, grantTraining } from './mechanics';
+import { clone, legalMoves, findMovementCard, discardFromHand, validateMovePayment, ambushPending, advanceLeftmostMarker, gameStage, grantTraining, havenLockedByPlot } from './mechanics';
 import { HERO_ACTIONS, deployMinion } from './setup';
 import { drawFromLifePool, restHero, healHero, prepareHeroForFinale } from './heroLife';
 import { log } from './log';
@@ -94,8 +94,9 @@ export function heroMove(state: GameState, cat: Catalog, heroId: HeroId, to: Loc
         (hero.perilResolvedAt ||= []).push(to);
         log(s, 'sauron', 'Sauron', `Combat or Peril: chooses Peril at ${cat.locations[to]?.name ?? to}`);
         maybeDrawPeril(s, cat, heroId, to);
+      } else if (cat.locations[to]?.kind === 'haven') {
+        log(s, 'sauron', 'Sauron', `Combat or Peril: no combat can be forced in the Haven ${cat.locations[to]?.name ?? to}`);
       } else {
-        // otherwise combat is forced: the foe blocks travel (Ambush) until fought.
         log(s, 'sauron', 'Sauron', `Combat or Peril: forces combat at ${cat.locations[to]?.name ?? to}`);
       }
     } else {
@@ -218,6 +219,12 @@ export function heroRest(state: GameState, cat: Catalog, heroId: HeroId, opts?: 
     log(s, 'hero-rest', heroId, `cannot rest or heal within 1 space of the Witch-king`);
     return s;
   }
+  // A Broken Line of Kings: no resting in the affected Haven.
+  if (havenLockedByPlot(s, hero.location)) {
+    hero.restedThisTurn = true;
+    log(s, 'hero-rest', heroId, `cannot rest here: A Broken Line of Kings blocks this Haven`);
+    return s;
+  }
   // Errata: in a Haven a hero may rest (and heal) even if a minion is present.
   if (loc?.kind !== 'stronghold' && (foesHere === 0 || inHaven)) restHero(s, hero);
   if (inHaven) {
@@ -328,6 +335,7 @@ export function canExplore(state: GameState, cat: Catalog, heroId: HeroId): bool
   // it), even where there is no ordinary encounter to draw.
   if ((state.sauron.activeEventPlots ?? []).some((m) => m.location === hero.location)) return true;
   if (hero.encounterStepDone) return false; // the Encounter step runs once per turn
+  if (havenLockedByPlot(state, hero.location)) return false; // A Broken Line of Kings
   const group = encounterGroupFor(cat, hero.location);
   if (!group) return false;
   return Object.values(cat.encounters)
@@ -582,7 +590,8 @@ export function endHeroActions(state: GameState, cat: Catalog): GameState {
   if (hero.status === 'active' && !hero.encounterStepDone) {
     hero.encounterStepDone = true;
     const wisdom = cat.heroes[hero.id].wisdom + (hero.statBonus?.wisdom ?? 0);
-    if (!isPerilous(s, cat, hero.location, wisdom) && hero.perilousHere !== hero.location) {
+    if (!isPerilous(s, cat, hero.location, wisdom) && hero.perilousHere !== hero.location
+        && !havenLockedByPlot(s, hero.location)) {
       if (runEncounterStep(s, cat, hero.id)) return s;
     }
   }
