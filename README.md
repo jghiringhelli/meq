@@ -33,9 +33,13 @@ This project ships **no artwork**. Download the free community VASSAL module (Mi
 
 This is a beta made in spare time. Rules follow the official rulebook (no balance changes). Bugs and quality-of-life suggestions are welcome via GitHub issues (templates include screenshots); fan content is optional. No timelines promised.
 
+**How much has been tested.** The rules engine has ~1900 automated tests, and thousands of simulated AI-vs-AI games run to completion without errors. Humans have playtested the Hero side the most; Sauron as a human, online play and the Finale have had only a handful of games. Everything else (many individual cards, odd edge cases, mobile) has been checked mostly by reading the card text, so **some cards will not behave exactly as printed**. This is a complex game and finding those is where we need you.
+
+**Help wanted.** Please report any card, rule or edge case that behaves differently from the rulebook ("Report a problem" in the game attaches the save so it can be reproduced). Pull requests are welcome too; see CONTRIBUTING.md. Fixes are done on demand, in the order reports arrive.
+
 Known limitations:
 
-- **Hero AI is decent but not smart.** It has been improved (stops at havens, avoids loops, doesn't give up combats early, heads for plots when it has favor), but in simulations AI-only heroes still lose to the Sauron AI most of the time. Playing the Heroes yourself is the better-tested side.
+- **Hero AI is decent but not smart.** It plans around Sauron's plots (it values them by how fast they advance a counter, commits to a route, pools favor and avoids needless fights), but in simulations AI-only heroes still lose to the Sauron AI most of the time (roughly 8 wins in 40 games). Plots guarded by minions are its main weakness. Playing the Heroes yourself is the better-tested side.
 - **Playing Sauron as a human is new** and the least tested part of the game; expect rough edges.
 - **Online play is experimental.** It is peer-to-peer and host-authoritative: the host's browser holds the game, so nobody can play while the host is offline. To continue later, the host resumes the slot with 🌐 Host and friends rejoin with the new code.
 - **Saves live only in your browser** (several slots, oldest evicted if storage fills). Clearing site data deletes them.
