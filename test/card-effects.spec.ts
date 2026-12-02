@@ -487,13 +487,13 @@ describe('atom: gainStat', () => {
     expect(h.statBonus.strength).toBe(2);
   });
 
-  it("stat 'choice' resolves to wisdom", () => {
+  it("stat 'choice' resolves to fortitude first", () => {
     const s = freshGame();
     const h = heroOf(s);
     h.statBonus = {};
     h.levels = {};
     applyAtom(s, cat, h.id, { op: 'gainStat', stat: 'choice', n: 1 });
-    expect(h.statBonus.wisdom).toBe(1);
+    expect(h.statBonus.fortitude).toBe(1);
   });
 });
 

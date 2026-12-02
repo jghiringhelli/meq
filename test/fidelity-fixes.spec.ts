@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { cat, freshGame, minions, toHeroActions } from './helpers';
-import { gameStage, hasItem, legalMoves, ambushPending } from '../src/engine/mechanics';
+import { gameStage, hasItem, legalMoves, ambushPending, bestStatToRaise } from '../src/engine/mechanics';
 import { deployMinion } from '../src/engine/setup';
 import { heroRest, heroMove, resolveCombatOrPeril, canExplore, eventLocationByName } from '../src/engine/phases';
 import { canSurvey, heroSurvey, resolveSurveyChoice } from '../src/engine/economy';
@@ -577,5 +577,16 @@ describe('event card location names', () => {
     expect(eventLocationByName(cat, 'NORTH DOWNS')).toBe('the-north-downs');
     expect(eventLocationByName(cat, 'MOUTH OF GREYFLOOD')).toBe('mouth-of-the-greyflood');
     expect(eventLocationByName(cat, 'THE ROREST ROAD')).toBe('the-forest-road');
+  });
+});
+describe('free attribute choice', () => {
+  it('goes to fortitude first, then the hero role stat, skipping maxed stats', () => {
+    const s = freshGame(1);
+    const thalin = s.heroes.find((h) => h.id === 'thalin')!;
+    expect(bestStatToRaise(thalin)).toBe('fortitude');
+    thalin.levels = { fortitude: 2 };
+    expect(bestStatToRaise(thalin)).toBe('wisdom');
+    const bera = { ...thalin, id: 'beravor', levels: { fortitude: 2 } } as typeof thalin;
+    expect(bestStatToRaise(bera)).toBe('agility');
   });
 });

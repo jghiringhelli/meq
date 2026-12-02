@@ -16,7 +16,7 @@ import type {
 } from './types';
 import { STORY_FINALE } from './types';
 import { placeCharacterUnique } from './characters';
-import { clamp, grantTraining, raiseAttribute, clone, defeatHero, gameStage } from './mechanics';
+import { clamp, grantTraining, raiseAttribute, bestStatToRaise, clone, defeatHero, gameStage } from './mechanics';
 import { dealHeroDamage, heroDefeated, healHero, healHeroBy, handIntoLife } from './heroLife';
 import { log } from './log';
 import { addCardInfluence, removeInfluenceAt, subRegionInfluenceTotal, influenceAt, isHaven } from './influence';
@@ -409,7 +409,7 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
     }
     case 'discardItem': { for (let i = 0; i < atom.n && hero.items.length; i++) hero.items.pop(); return `discard ${atom.n} item`; }
     case 'gainStat': {
-      const stat = atom.stat === 'choice' ? 'wisdom' : atom.stat;
+      const stat = atom.stat === 'choice' ? bestStatToRaise(hero) : atom.stat;
       const applied = raiseAttribute(hero, stat, atom.n);
       return applied > 0 ? `+${applied} ${stat} (level ${hero.levels?.[stat] ?? 0}/2)` : `${stat} already at max level`;
     }
