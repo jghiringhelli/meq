@@ -1,15 +1,16 @@
 import { loadCatalog } from '../src/data/loadAssets';
 import { newGame } from '../src/engine/setup';
 import { advance, endHeroActions, encounterPlan, resolveChoice, resolveEncounter, chooseEncounter, autoResolvePendingTree } from '../src/engine/game';
-import { applyHeroAction, describeHeroAction, missionAware, mulberry32 } from '../src/engine/heroAI';
+import { applyHeroAction, describeHeroAction, missionAware, mulberry32, AI_TUNE } from '../src/engine/heroAI';
 import * as fs from 'node:fs';
+if (process.env.AI_TUNE) Object.assign(AI_TUNE, JSON.parse(process.env.AI_TUNE));
 
 const cat = loadCatalog();
 const dir = process.argv[2];
 const seeds = process.argv.slice(3).map(Number);
 const strat = missionAware;
 for (const seed of seeds) {
-  let s = newGame(cat, seed, undefined);
+  let s = newGame(cat, seed, process.env.HEROES ? process.env.HEROES.split(',') : undefined);
   const rng = mulberry32(seed ^ 0x9e3779b9);
   const lines: string[] = [];
   let steps = 0;

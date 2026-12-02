@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { cat, freshGame, minions, toHeroActions } from './helpers';
 import { gameStage, hasItem, legalMoves, ambushPending } from '../src/engine/mechanics';
 import { deployMinion } from '../src/engine/setup';
-import { heroRest, heroMove, resolveCombatOrPeril, canExplore } from '../src/engine/phases';
+import { heroRest, heroMove, resolveCombatOrPeril, canExplore, eventLocationByName } from '../src/engine/phases';
 import { canSurvey, heroSurvey, resolveSurveyChoice } from '../src/engine/economy';
 import { adjacentLocations } from '../src/engine/sauronPlay';
 import { eyePlaceInfluenceOnce } from '../src/engine/ai';
@@ -559,5 +559,23 @@ describe('Havens — Sauron cannot force a fight there, and Broken Line of Kings
     const out = heroRest(s, cat, hero.id);
     expect(out.heroes[out.activeHeroIndex].discard.length).toBe(before); // nothing recycled
     expect(canExplore(out, cat, hero.id)).toBe(false);
+  });
+});
+describe('event card location names', () => {
+  it('every favor/character/quest location printed on an event resolves to a board location', () => {
+    const bad: string[] = [];
+    for (const e of (cat as any).events) {
+      for (const k of ['favor1', 'favor2', 'characterLocation', 'questLocation']) {
+        const v = e[k];
+        if (v && !eventLocationByName(cat, v)) bad.push(`${e.name}.${k}=${v}`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('matches names printed without the article or with a typo', () => {
+    expect(eventLocationByName(cat, 'NORTH DOWNS')).toBe('the-north-downs');
+    expect(eventLocationByName(cat, 'MOUTH OF GREYFLOOD')).toBe('mouth-of-the-greyflood');
+    expect(eventLocationByName(cat, 'THE ROREST ROAD')).toBe('the-forest-road');
   });
 });
