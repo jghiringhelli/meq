@@ -865,8 +865,35 @@ function locByName(cat: Catalog, name: string | undefined): string | null {
   if (!name) return null;
   const key = normName(name);
   if (!key) return null;
-  const hit = Object.values(cat.locations).find((l) => normName(l.name) === key || normName(l.id) === key);
-  return hit ? hit.id : null;
+  const locs = Object.values(cat.locations);
+  const exact = locs.find((l) => normName(l.name) === key || normName(l.id) === key);
+  if (exact) return exact.id;
+  // The printed event names drop articles and carry typos ("NORTH DOWNS" for The North Downs,
+  // "THE ROREST ROAD", "BLUE MOUNTAIN"): fall back to the article-less name, then to a
+  // near match, so no favor token or Character is silently lost.
+  const bare = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().split(/[^A-Z0-9]+/).filter((w) => w && w !== 'THE').join('');
+  const k = bare(name);
+  const stripped = locs.find((l) => bare(l.name) === k);
+  if (stripped) return stripped.id;
+  let best: { id: string; d: number } | null = null;
+  for (const l of locs) {
+    const d = Math.min(editDistance(bare(l.name), k), editDistance(bare(l.id), k));
+    if (d <= 2 && (!best || d < best.d)) best = { id: l.id, d };
+  }
+  return best ? best.id : null;
+}
+
+export { locByName as eventLocationByName };
+
+function editDistance(a: string, b: string): number {
+  if (Math.abs(a.length - b.length) > 2 || Math.min(a.length, b.length) < 6) return Infinity;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
 }
 
 /** The Plot-catalog entry for an event-deck "plot" card (matched by name), or

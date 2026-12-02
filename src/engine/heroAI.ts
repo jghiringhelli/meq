@@ -14,7 +14,7 @@ import {
   heroSurvey, canSurvey, autoResolvePendingTree, heroTradeFavor, otherHeroesHere,
   heroConsultCharacter, charactersHere, consultWouldCorrupt,
 } from './game';
-import { ambushPending, clone, neighbors, otherEnd, terrainsInHand, hasItem } from './mechanics';
+import { ambushPending, clone, neighbors, otherEnd, terrainsInHand, hasItem, havenLockedByPlot } from './mechanics';
 import { isPerilous } from './influence';
 import { corruptionBlocksSocial, corruptionFavorGainCap } from './corruption';
 import { solveCombatOption } from './combatSolver';
@@ -85,8 +85,14 @@ function aiMoves(cat: Catalog, hero: HeroState) {
   return legalMoves(cat, hero).filter((m) => !path.includes(m.to));
 }
 
-function nearestHavens(cat: Catalog): Set<LocationId> {
-  return new Set(Object.values(cat.locations).filter((l) => l.kind === 'haven').map((l) => l.id));
+/** A Haven where the hero can actually rest and heal (not locked by A Broken Line of Kings). */
+function canUseHaven(s: GameState, cat: Catalog, hero: HeroState): boolean {
+  return cat.locations[hero.location].kind === 'haven' && !havenLockedByPlot(s, hero.location);
+}
+
+function nearestHavens(cat: Catalog, s?: GameState): Set<LocationId> {
+  return new Set(Object.values(cat.locations)
+    .filter((l) => l.kind === 'haven' && !(s && havenLockedByPlot(s, l.id))).map((l) => l.id));
 }
 
 /** A hero's effective wisdom (base + persistent stat bonuses) — the attribute a
@@ -165,7 +171,9 @@ function pickConsultChoice(s: GameState, cat: Catalog, hero: HeroState, characte
   const name = character.trim().toLowerCase();
   const activeHeroCount = s.heroes.filter((h) => h.status === 'active').length;
   const urgentPlot = importantActivePlot(s, cat);
-  const FAVOR_BASE = 50; // "2 fungible favor" is always a solid, safe pick
+  // "2 fungible favor" is what breaks plots: take it almost always, unless the hero already
+  // has plenty or the Finale is near (then training/abilities are worth more).
+  const FAVOR_BASE = 50 + (hero.favor < 6 && !finaleLooming(s) ? 450 : 0);
   let abilityWeight: number;
   switch (name) {
     case 'gandalf': {
@@ -323,6 +331,97 @@ function weightedDistField(s: GameState, cat: Catalog, targets: Set<LocationId>,
   return dist;
 }
 
+/** Empirically tuned heuristic weights (override from the sim harness with AI_TUNE='{"favorCards":5}'). */
+export const AI_TUNE = {
+  favorCards: 4,     // cards one favor side-trip may burn (grows with a swollen hand)
+  questCards: 6,
+  openingCards: 9,
+  surplus: 3,        // hand cards beyond this are free to spend on trips
+  driftW: 1,         // cards-equivalent per hop a goal pulls the hero from his post / heavy plots
+  valueW: 1,         // extra card budget per favor point on offer
+  zoneW: 4,
+  extraCardW: 4,
+  mobilityW: 3,
+  commitEdge: 8,
+  tripLossMax: 3,
+};
+// each card beyond the first on one hop costs extra: moving must cost ONE card almost always
+const EXTRA_CARD_W = () => AI_TUNE.extraCardW;
+
+interface CardRoute { cost: number; cards: number; path: LocationId[]; mob: number }
+
+/** Cheapest route from the hero to every reachable location, tracking the hand as a
+ *  consumable multiset of terrains: a hop with a matching card left costs exactly one
+ *  card; without one it costs the printed any-card price (Horse/Boat applied). So the
+ *  router picks roads the hand can pay for card-by-card, and routes through terrain it
+ *  does not hold only when the alternative is worse. Peril/monster penalties still
+ *  apply. Bounded: state count and total cost are capped. */
+function cardRoutes(s: GameState, cat: Catalog, hero: HeroState): Map<LocationId, CardRoute> {
+  const horse = hasItem(hero, 'item-horse', 'Horse');
+  const boat = hasItem(hero, 'item-boat', 'Boat');
+  const kinds: Terrain[] = [];
+  const start: number[] = [];
+  for (const t of terrainsInHand(cat, hero)) {
+    let i = kinds.indexOf(t);
+    if (i < 0) { i = kinds.length; kinds.push(t); start.push(0); }
+    if (start[i] < 5) start[i]++;
+  }
+  type St = { loc: LocationId; have: number[]; cost: number; cards: number; hand: number; path: LocationId[] };
+  const penalty = new Map<LocationId, number>();
+  const pen = (id: LocationId) => { let v = penalty.get(id); if (v === undefined) { v = nodePenalty(s, cat, id, hero); penalty.set(id, v); } return v; };
+  // Terrain mix of everything he will draw from: where the hand cannot pay the next hop,
+  // the deck decides whether he can keep moving at all.
+  const mix = new Map<Terrain, number>();
+  let mixN = 0;
+  for (const cid of [...hero.deck, ...hero.discard]) {
+    const t = cat.combatCards[cid]?.terrain;
+    if (t) { mix.set(t, (mix.get(t) ?? 0) + 1); mixN++; }
+  }
+  const mobility = (loc: LocationId, have: number[]): number => {
+    const outs = neighbors(cat, loc);
+    if (!outs.length) return 0;
+    const scores = outs.map((e) => {
+      if (e.water && boat) return 1;
+      const i = kinds.indexOf(e.terrain);
+      if (i >= 0 && have[i] > 0) return 1;
+      const deckShare = mixN ? (mix.get(e.terrain) ?? 0) / mixN : 0;
+      const cheap = !e.water && horse && (e.cost || 1) <= 2 ? 0.6 : 0;
+      return Math.max(cheap, Math.min(0.8, deckShare * 2));
+    });
+    return 0.5 * Math.max(...scores) + 0.5 * (scores.reduce((a, b) => a + b, 0) / scores.length);
+  };  const seen = new Map<string, number>();
+  const best = new Map<LocationId, CardRoute>();
+  const queue: St[] = [{ loc: hero.location, have: start, cost: 0, cards: 0, hand: hero.hand.length, path: [] }];
+  let expanded = 0;
+  while (queue.length && expanded < 6000) {
+    let bi = 0;
+    for (let i = 1; i < queue.length; i++) if (queue[i].cost < queue[bi].cost) bi = i;
+    const cur = queue.splice(bi, 1)[0];
+    const key = cur.loc + '|' + cur.have.join(',');
+    if (seen.has(key)) continue;
+    seen.set(key, cur.cost);
+    expanded++;
+    if (cur.path.length && !best.has(cur.loc)) best.set(cur.loc, { cost: cur.cost, cards: cur.cards, path: cur.path, mob: AI_TUNE.mobilityW * (1 - mobility(cur.loc, cur.have)) });
+    if (cur.cost > 40 || cur.path.length >= 14) continue;
+    for (const e of neighbors(cat, cur.loc)) {
+      const to = otherEnd(e, cur.loc);
+      if (cur.path.includes(to) || to === hero.location) continue;
+      const base = Math.max(1, e.cost || 1);
+      let n: number, have = cur.have;
+      if (e.water && boat) n = 1;
+      else {
+        const i = kinds.indexOf(e.terrain);
+        if (i >= 0 && cur.have[i] > 0) { n = 1; have = cur.have.slice(); have[i]--; }
+        else n = e.water ? base : horse ? Math.max(1, base - 1) : base;
+      }
+      if (n > cur.hand) continue;
+      const step = 1 + EXTRA_CARD_W() * (n - 1) + pen(to);
+      queue.push({ loc: to, have, cost: cur.cost + step, cards: cur.cards + n, hand: cur.hand - n, path: [...cur.path, to] });
+    }
+  }
+  return best;
+}
+
 /** Among the hero's currently-LEGAL moves, pick the first step of the best route
  *  to `targets` — weighting peril, monster-held nodes and card economy, not just
  *  raw hops. The hero thus weaves around the perilised corridor, dodges monsters
@@ -330,6 +429,18 @@ function weightedDistField(s: GameState, cat: Catalog, targets: Set<LocationId>,
  *  cost more than crossing it (or the target itself is perilous). Returns null if
  *  no legal move makes progress toward the target. */
 function legalStepToward(s: GameState, cat: Catalog, hero: HeroState, targets: Set<LocationId>): LocationId | null {
+  if (!targets.has(hero.location)) {
+    const routes = cardRoutes(s, cat, hero);
+    let pick: CardRoute | null = null;
+    for (const t of targets) {
+      const r = routes.get(t);
+      if (r && (!pick || r.cost + r.mob < pick.cost + pick.mob)) pick = r;
+    }
+    if (pick) {
+      const first = pick.path[0];
+      if (aiMoves(cat, hero).some((m) => m.to === first)) return first;
+    }
+  }
   const field = weightedDistField(s, cat, targets, hero);
   const here = field.get(hero.location);
   if (here === undefined || !isFinite(here) || here === 0) return null;
@@ -355,7 +466,7 @@ const RECOVER_LIFE = 8;
  *  nudges Sauron's laggard marker, so it is only done when truly needed. */
 function planRecover(s: GameState, cat: Catalog, hero: HeroState, reserve = 0): HeroAction | null {
   if (hero.life - reserve > (hero.id === 'thalin' ? RECOVER_LIFE - 2 : RECOVER_LIFE)) return null;
-  const inHaven = cat.locations[hero.location].kind === 'haven';
+  const inHaven = canUseHaven(s, cat, hero);
   const here = restGain(cat, hero, inHaven), atHaven = restGain(cat, hero, true);
   const canRest = !hero.hasMovedThisTurn && !hero.restedThisTurn;
   const critical = hero.life <= 4;
@@ -363,7 +474,7 @@ function planRecover(s: GameState, cat: Catalog, hero: HeroState, reserve = 0): 
   if (canRest && here >= (critical ? 1 : MIN_REST_GAIN)) return { kind: 'rest' };
   // Real damage that only a Haven heals is worth the walk when that is most of the gain.
   if (!inHaven && !hero.hasMovedThisTurn && atHaven - here >= MIN_REST_GAIN && hero.hand.length > 0) {
-    const back = legalStepToward(s, cat, hero, nearestHavens(cat));
+    const back = legalStepToward(s, cat, hero, nearestHavens(cat, s));
     if (back) return { kind: 'move', to: back };
   }
   return null;
@@ -508,7 +619,7 @@ export function coordinatedPlotTarget(
   const used = new Set<HeroId>();
   const claimed = new Set<P>();
   {
-    const COMMIT_EDGE = 3;
+    const COMMIT_EDGE = AI_TUNE.commitEdge;
     let bestScore = -Infinity;
     let bestPicks: { h: HeroState; p: P }[] = [];
     const rec = (i: number, taken: Set<HeroId>, score: number, picks: { h: HeroState; p: P }[]) => {
@@ -524,7 +635,8 @@ export function coordinatedPlotTarget(
         if (!Number.isFinite(d)) continue;
         const key = h.aiPlan?.key;
         const edge = key && key === (p.loc ?? SLOTS_KEY) && h.location !== key ? COMMIT_EDGE : 0;
-        rec(i + 1, new Set([...taken, h.id]), score + p.danger * 1000 - d + edge, [...picks, { h, p }]);
+        // Danger is discounted by the walk: a plot reached three turns late has advanced three more times.
+        rec(i + 1, new Set([...taken, h.id]), score + (p.danger * 1000) / (1 + d / 8) - d + edge, [...picks, { h, p }]);
       }
     };
     rec(0, new Set(), 0, []);
@@ -662,35 +774,21 @@ function heldTargets(s: GameState, cat: Catalog, hero: HeroState): Set<LocationI
  *  spends a matching-terrain card if one is left, else the path's any-card cost.
  *  Returns the cards the trip will burn and how many foes stand on the way, so the
  *  go / recover-first decision is made once, up front, on the true arrival state. */
-function projectTrip(s: GameState, cat: Catalog, hero: HeroState, targets: Set<LocationId>): { cards: number; foes: number; loss: number } {
-  const field = weightedDistField(s, cat, targets, hero);
-  const terrains = terrainsInHand(cat, hero);
-  const horse = hasItem(hero, 'item-horse', 'Horse');
-  const boat = hasItem(hero, 'item-boat', 'Boat');
-  let loc = hero.location, cards = 0, foes = 0, loss = 0;
-  const seen = new Set<LocationId>([loc]);
-  for (let hop = 0; hop < 14 && !targets.has(loc); hop++) {
-    let best: { to: LocationId; terrain: Terrain; cost: number; water: boolean } | null = null, bestScore = Infinity;
-    for (const e of neighbors(cat, loc)) {
-      const to = otherEnd(e, loc);
-      const d = field.get(to);
-      if (d === undefined || seen.has(to) || d >= (field.get(loc) ?? Infinity)) continue;
-      if (d < bestScore) {
-        const base = Math.max(1, e.cost || 1);
-        const cost = e.water ? (boat ? 1 : base) : horse ? Math.max(1, base - 1) : base;
-        bestScore = d; best = { to, terrain: e.terrain, cost, water: !!e.water };
-      }
-    }
-    if (!best) break;
-    const i = best.water && boat ? -1 : terrains.indexOf(best.terrain);
-    if (i >= 0) { terrains.splice(i, 1); cards += 1; } else cards += best.cost;
-    const l = foeLoss(s, cat, hero, best.to);
-    if (l > 0) { foes++; loss += l; }
-    seen.add(best.to); loc = best.to;
+function projectTrip(s: GameState, cat: Catalog, hero: HeroState, targets: Set<LocationId>, routes?: Map<LocationId, CardRoute>): { cards: number; foes: number; loss: number } {
+  routes ??= cardRoutes(s, cat, hero);
+  let pick: CardRoute | null = null;
+  for (const t of targets) {
+    const r = routes.get(t);
+    if (r && (!pick || r.cost + r.mob < pick.cost + pick.mob)) pick = r;
   }
-  return { cards, foes, loss };
+  if (!pick) return { cards: targets.has(hero.location) ? 0 : 99, foes: 0, loss: 0 };
+  let foes = 0, loss = 0;
+  for (const loc of pick.path) {
+    const l = foeLoss(s, cat, hero, loc);
+    if (l > 0) { foes++; loss += l; }
+  }
+  return { cards: pick.cards + pick.mob / Math.max(0.01, AI_TUNE.mobilityW), foes, loss };
 }
-
 /** Consulting a Character present at the hero's location yields +2 favor (Eleanor
  *  +1 more) — the heroes' richest, most reliable favor source and the classic
  *  "ask the characters for favours" tactic experienced players lean on. Worth an
@@ -772,6 +870,37 @@ function rankedPosts(cat: Catalog): { id: LocationId; score: number }[] {
   return r;
 }
 
+/** How well the hero's own cards can pay for moving around `loc` (two hops out): the share
+ *  of his card pool matching the terrain of the paths there. Beravor's even deck fits
+ *  anywhere; a hero heavy in one terrain fits that region; a Horse or Boat lifts the
+ *  mismatches. This is his "zone of influence": where he can keep moving cheaply. */
+function zoneFit(cat: Catalog, hero: HeroState, loc: LocationId): number {
+  const mix = new Map<Terrain, number>();
+  let n = 0;
+  for (const cid of [...hero.hand, ...hero.deck, ...hero.discard, ...hero.damagePool]) {
+    const t = cat.combatCards[cid]?.terrain;
+    if (t) { mix.set(t, (mix.get(t) ?? 0) + 1); n++; }
+  }
+  if (!n) return 0.5;
+  const horse = hasItem(hero, 'item-horse', 'Horse');
+  const boat = hasItem(hero, 'item-boat', 'Boat');
+  const near = new Set<LocationId>([loc]);
+  for (const e of neighbors(cat, loc)) {
+    const a = otherEnd(e, loc);
+    near.add(a);
+    for (const e2 of neighbors(cat, a)) near.add(otherEnd(e2, a));
+  }
+  let sum = 0, cnt = 0;
+  const seen = new Set<object>();
+  for (const l of near) for (const e of neighbors(cat, l)) {
+    if (seen.has(e)) continue;
+    seen.add(e);
+    const share = Math.min(1, ((mix.get(e.terrain) ?? 0) / n) * 3);
+    const floor = e.water ? (boat ? 1 : 0) : horse ? 0.6 : 0;
+    sum += Math.max(share, floor); cnt++;
+  }
+  return cnt ? sum / cnt : 0.5;
+}
 /** The Haven this hero should stage at while no plot calls him: a central Haven, with
  *  the party spread across different ones so they cover different plots. Pure function
  *  of shared state, so every hero derives the same assignment. */
@@ -781,7 +910,7 @@ function postFor(s: GameState, cat: Catalog, hero: HeroState): LocationId {
   const heroes = s.heroes.filter((h) => h.status === 'active').slice().sort((a, b) => (a.id < b.id ? -1 : 1));
   const dist = new Map(heroes.map((h) => [h.id, hopField(cat, [h.location])]));
   const pairs: { h: HeroId; p: LocationId; d: number }[] = [];
-  for (const h of heroes) for (const p of posts) pairs.push({ h: h.id, p, d: dist.get(h.id)!.get(p) ?? 99 });
+  for (const h of heroes) for (const p of posts) pairs.push({ h: h.id, p, d: (dist.get(h.id)!.get(p) ?? 99) - AI_TUNE.zoneW * zoneFit(cat, h, p) });
   pairs.sort((a, b) => a.d - b.d);
   const assigned = new Map<HeroId, LocationId>();
   for (const pr of pairs) {
@@ -799,6 +928,29 @@ function nearPost(s: GameState, cat: Catalog, hero: HeroState, goals: Set<Locati
   return new Set([...goals].filter((g) => (post.get(g) ?? 99) <= radius || (here.get(g) ?? 99) <= 1));
 }
 
+/** Goals the hero can reach for few enough cards to be worth it. Cards are the heroes'
+ *  only resource: a 1-favor token that costs a dozen cards to fetch (and as many to
+ *  walk back) is a net loss, so favor/quest detours are priced by the cards the trip
+ *  would actually burn, not by hops from a distant post. */
+function cheapGoals(s: GameState, cat: Catalog, hero: HeroState, goals: Set<LocationId>, maxCards: number): Set<LocationId> {
+  const out = new Set<LocationId>();
+  // A swollen hand is cards doing nothing (and a Storms-of-Mordor target): the surplus is free to spend.
+  const limit = Math.max(maxCards, hero.hand.length - AI_TUNE.surplus);
+  const routes = cardRoutes(s, cat, hero);
+  // Where the hero is useful: his post and the plots worth breaking. A goal that drags him
+  // away from both has to be worth the extra walk back.
+  const anchors = [postFor(s, cat, hero), ...worthyPlots(s, cat).map((e) => e.location as LocationId | undefined).filter((l): l is LocationId => !!l)];
+  const anchorField = hopField(cat, anchors);
+  const here = anchorField.get(hero.location) ?? 0;
+  for (const g of goals) {
+    const t = projectTrip(s, cat, hero, new Set([g]), routes);
+    const drift = Math.max(0, (anchorField.get(g) ?? 0) - here);
+    const value = (s.map.favorAt?.[g] ?? 0) + ((s.map.charactersAt?.[g]?.length ?? 0) > 0 ? 2 : 0);
+    const budget = limit + AI_TUNE.valueW * Math.max(0, value - 1);
+    if (t.cards + AI_TUNE.driftW * drift <= budget && t.loss <= AI_TUNE.tripLossMax) out.add(g);
+  }
+  return out;
+}
 /** Favor is the currency that breaks plots, and plots are the win path, so the
  *  heroes must bank favor. Favor tokens sit on the board (every Haven starts with
  *  one; event cards add more). This retrieves the token underfoot, or — when
@@ -816,7 +968,7 @@ function planEarnFavor(s: GameState, cat: Catalog, hero: HeroState): HeroAction 
       if (cs.some((c) => !consultWouldCorrupt(s, c))) tokenLocs.push(l as LocationId);
     }
   }
-  const targets = nearPost(s, cat, hero, new Set(tokenLocs), 6);
+  const targets = cheapGoals(s, cat, hero, hero.hand.length > IDLE_HAND_MAX ? new Set(tokenLocs) : nearPost(s, cat, hero, new Set(tokenLocs), 6), AI_TUNE.favorCards);
   targets.delete(hero.location);
   if (!targets.size) return null;
   const step = legalStepToward(s, cat, hero, targets);
@@ -828,13 +980,33 @@ function planEarnFavor(s: GameState, cat: Catalog, hero: HeroState): HeroAction 
  *  favor, and otherwise stage toward the locations plots are fixed on, instead of
  *  shuttling between havens. Returns null when there is nothing productive. */
 function planPrepare(s: GameState, cat: Catalog, hero: HeroState, rng: Rng): HeroAction | null {
-  const inHaven = cat.locations[hero.location].kind === 'haven';
+  const inHaven = canUseHaven(s, cat, hero);
   if (inHaven && !hero.hasMovedThisTurn && !hero.restedThisTurn && (hero.corruption > 1 || hero.damagePool.length > 1)) return null;
   const social = !corruptionBlocksSocial(cat, hero);
   if (social && hero.favor < 5) {
     for (const c of charactersHere(s, hero.id)) {
       if (!consultWouldCorrupt(s, c)) return { kind: 'consult', character: c, choice: pickConsultChoice(s, cat, hero, c, rng) };
     }
+  }
+  // The opening turns, before any plot worth breaking is on the board, belong to the
+  // hero's Starting/Advanced quest (training, favor, items — what makes him stronger
+  // for the plots and the Finale). Once plots arrive, favor and plots come first.
+  const questLocs = Object.entries(s.map.questAt ?? {})
+    .filter(([, ids]) => ids.includes(hero.id)).map(([l]) => l as LocationId);
+  const healthy = hero.life > LOW_LIFE + 4;
+  const questGoals = new Set(questLocs);
+  questGoals.delete(hero.location);
+  const questStep = (cap: number): HeroAction | null => {
+    if (!healthy) return null;
+    if (questLocs.includes(hero.location) && canExplore(s, cat, hero.id)) return { kind: 'explore' };
+    const goals = questGoals.size ? cheapGoals(s, cat, hero, questGoals, cap) : questGoals;
+    const to = goals.size ? legalStepToward(s, cat, hero, goals) : null;
+    return to ? { kind: 'move', to } : null;
+  };
+  const opening = worthyPlots(s, cat).length === 0;
+  if (opening) {
+    const q = questStep(AI_TUNE.openingCards);
+    if (q) return q;
   }
   // Favor first (tokens, Characters): it is what breaks plots. Quests are only about
   // getting stronger — and often a fight — so they come after the favor trail runs dry.
@@ -846,17 +1018,11 @@ function planPrepare(s: GameState, cat: Catalog, hero: HeroState, rng: Rng): Her
     }
   }
   goals.delete(hero.location);
-  const near = nearPost(s, cat, hero, goals, 4);
+  const near = cheapGoals(s, cat, hero, hero.hand.length > IDLE_HAND_MAX ? goals : nearPost(s, cat, hero, goals, 4), AI_TUNE.favorCards);
   const toGoal = near.size ? legalStepToward(s, cat, hero, near) : null;
   if (toGoal) return { kind: 'move', to: toGoal };
-  const questLocs = Object.entries(s.map.questAt ?? {})
-    .filter(([, ids]) => ids.includes(hero.id)).map(([l]) => l as LocationId);
-  const healthy = hero.life > LOW_LIFE + 4;
-  if (healthy && questLocs.includes(hero.location) && canExplore(s, cat, hero.id)) return { kind: 'explore' };
-  const questGoals = new Set(questLocs);
-  questGoals.delete(hero.location);
-  const toQuest = healthy && questGoals.size ? legalStepToward(s, cat, hero, questGoals) : null;
-  if (toQuest) return { kind: 'move', to: toQuest };
+  const q = questStep(AI_TUNE.questCards);
+  if (q) return q;
   // Nothing to collect: stage at this hero's post, ready to answer wherever a plot lands.
   const post = postFor(s, cat, hero);
   const toZone = post !== hero.location ? legalStepToward(s, cat, hero, new Set([post])) : null;
@@ -921,7 +1087,7 @@ export const heuristic: HeroStrategy = {
       );
       const goal = monsterLocs.size
         ? bfsFirstStep(cat, hero.location, monsterLocs)
-        : bfsFirstStep(cat, hero.location, nearestHavens(cat));
+        : bfsFirstStep(cat, hero.location, nearestHavens(cat, s));
       const target = moves.find((m) => m.to === goal) ?? moves[0];
       return { kind: 'move', to: target.to };
     }
@@ -979,7 +1145,7 @@ export const missionAware: HeroStrategy = {
   heroAction: (s, cat, heroId, rng) => {
     const kind = cat.heroMissions[s.secretHeroMission ?? cat.scenario.heroMission]?.condition?.kind ?? '';
     const hero = s.heroes.find((h) => h.id === heroId)!;
-    const inHaven = cat.locations[hero.location].kind === 'haven';
+    const inHaven = canUseHaven(s, cat, hero);
     // Argalad's Survivalist (free, once/turn): scout the face-down tokens in an
     // adjacent location to tell a real monster from a false rumor. Knowing a token
     // is blank lets him route THROUGH the bluff instead of around it. Always worth
@@ -1054,7 +1220,7 @@ export const missionAware: HeroStrategy = {
       if (inHaven && !hero.hasMovedThisTurn && (hero.corruption > restBar || hero.damagePool.length > restBar)) return { kind: 'rest' };
       // Head for a haven to cleanse, weaving around peril/monsters (peril-aware
       // routing) rather than marching straight through the influenced corridor.
-      const havenStep = legalStepToward(s, cat, hero, nearestHavens(cat));
+      const havenStep = legalStepToward(s, cat, hero, nearestHavens(cat, s));
       if (havenStep) return { kind: 'move', to: havenStep };
       const influenced = (loc: LocationId) => (s.sauron.locationInfluence?.[loc] ?? 0) > 0;
       const moves = aiMoves(cat, hero);
@@ -1088,7 +1254,7 @@ const IDLE_HAND_MAX = 8;
  *  explores where it is quiet, or drifts toward the Haven nearest the action zone.
  *  Never hunts monsters. */
 function idlePlay(s: GameState, cat: Catalog, hero: HeroState): HeroAction {
-  const inHaven = cat.locations[hero.location].kind === 'haven';
+  const inHaven = canUseHaven(s, cat, hero);
   const streak = hero.idleStreak ?? 0;
   if (inHaven && !hero.hasMovedThisTurn && !hero.restedThisTurn && restGain(cat, hero, true) >= MIN_REST_GAIN) return { kind: 'rest' };
   const healthy = hero.life > LOW_LIFE;
@@ -1102,7 +1268,7 @@ function idlePlay(s: GameState, cat: Catalog, hero: HeroState): HeroAction {
     return { kind: 'end', idle: true };
   }
   if (canExplore(s, cat, hero.id) && healthy && !fightAhead(s, hero, hero.location)) return { kind: 'explore' };
-  const step = legalStepToward(s, cat, hero, nearestHavens(cat));
+  const step = legalStepToward(s, cat, hero, nearestHavens(cat, s));
   if (step && !fightAhead(s, hero, step)) return { kind: 'move', to: step };
   if (!hero.restedThisTurn && !hero.hasMovedThisTurn && restGain(cat, hero, inHaven) >= MIN_REST_GAIN) return { kind: 'rest' };
   return { kind: 'end', idle: !hero.hasMovedThisTurn };
