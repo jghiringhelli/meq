@@ -2,6 +2,7 @@ import type { Catalog, GameState, MonsterId } from '../engine/types';
 import { heroArt, combatCardArt } from '../data/art';
 import { useInspect } from './CardInspector';
 import { questHowTo } from '../engine/quests';
+import { havenLockedByPlot } from '../engine/mechanics';
 
 const ATTR_LABELS: [key: 'fortitude' | 'strength' | 'agility' | 'wisdom', short: string][] = [
   ['fortitude', 'Fortitude'], ['strength', 'Strength'], ['agility', 'Agility'], ['wisdom', 'Wisdom'],
@@ -42,7 +43,8 @@ export default function HeroPanel({ state, cat, active, engageable, canExplore, 
   const noAct = hero.actionsRemaining <= 0 || !!ambush;
   // Rest step (rulebook p.20): optional, once per turn, and only BEFORE any
   // Travel step — i.e. at the very start of the turn, before the hero has moved.
-  const canRestNow = !hero.restedThisTurn && !hero.hasMovedThisTurn && (hero.travelStepsThisTurn ?? 0) === 0;
+  const canRestNow = !hero.restedThisTurn && !hero.hasMovedThisTurn && (hero.travelStepsThisTurn ?? 0) === 0
+    && !havenLockedByPlot(state, hero.location);
   const inspect = useInspect();
   return (
     <div className="hero-panel">

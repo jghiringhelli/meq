@@ -132,6 +132,14 @@ export function ambushPending(state: GameState, hero: HeroState, cat?: Catalog):
   return monsters + minions > 0;
 }
 
+/** A Haven under "A Broken Line of Kings": heroes there may not rest or draw
+ *  Encounter cards (plot text). */
+export function havenLockedByPlot(state: GameState, loc: LocationId): boolean {
+  return (state.sauron.activePlots ?? []).some(
+    (p) => p.location === loc && p.eventId.startsWith('a-broken-line-of-kings'),
+  );
+}
+
 /** Deep clone used at every public action boundary to keep states immutable. */
 export function clone(state: GameState): GameState {
   return structuredCloneCompat(state);

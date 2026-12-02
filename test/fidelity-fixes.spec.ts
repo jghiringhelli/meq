@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { cat, freshGame, minions, toHeroActions } from './helpers';
 import { gameStage, hasItem, legalMoves, ambushPending } from '../src/engine/mechanics';
 import { deployMinion } from '../src/engine/setup';
-import { heroRest, heroMove, resolveCombatOrPeril } from '../src/engine/phases';
+import { heroRest, heroMove, resolveCombatOrPeril, canExplore } from '../src/engine/phases';
 import { canSurvey, heroSurvey, resolveSurveyChoice } from '../src/engine/economy';
 import { adjacentLocations } from '../src/engine/sauronPlay';
 import { eyePlaceInfluenceOnce } from '../src/engine/ai';
@@ -532,5 +532,32 @@ describe('Combat preparation — the hero AI never enters a fight with an empty 
       const pick = solveCombatOption(s, cat, s.pendingChoice.options, mulberry32(1));
       expect(pick, hero.id).not.toBe('prep-0');
     }
+  });
+});
+
+describe('Havens — Sauron cannot force a fight there, and Broken Line of Kings locks them', () => {
+  const inHaven = () => {
+    const s = toHeroActions(freshGame());
+    const hero = s.heroes[s.activeHeroIndex];
+    const haven = Object.values(cat.locations).find((l) => l.kind === 'haven')!.id;
+    hero.location = haven;
+    hero.hasMovedThisTurn = false;
+    return { s, hero, haven };
+  };
+
+  it('a minion in a Haven does not trigger the Ambush', () => {
+    const { s, hero, haven } = inHaven();
+    (s.map.minionsAt ||= {})[haven] = [minions[0].id];
+    expect(ambushPending(s, hero, cat)).toBe(false);
+  });
+
+  it('A Broken Line of Kings: no rest and no Encounter step in the affected Haven', () => {
+    const { s, hero, haven } = inHaven();
+    hero.discard = hero.hand.splice(0, 2);
+    s.sauron.activePlots = [{ eventId: 'a-broken-line-of-kings', location: haven } as never];
+    const before = hero.discard.length;
+    const out = heroRest(s, cat, hero.id);
+    expect(out.heroes[out.activeHeroIndex].discard.length).toBe(before); // nothing recycled
+    expect(canExplore(out, cat, hero.id)).toBe(false);
   });
 });
