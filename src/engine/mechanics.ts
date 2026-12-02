@@ -111,6 +111,17 @@ export function raiseAttribute(
   return applied;
 }
 
+/** The attribute worth raising when a card lets the hero choose: Fortitude first (it is
+ *  the cards drawn every turn), then what his role leans on (Wisdom for the dwarf,
+ *  Agility for Beravor), Strength last. Skips attributes already raised twice. */
+export function bestStatToRaise(hero: HeroState): 'fortitude' | 'strength' | 'agility' | 'wisdom' {
+  const order: ('fortitude' | 'strength' | 'agility' | 'wisdom')[] = hero.id === 'thalin'
+    ? ['fortitude', 'wisdom', 'agility', 'strength']
+    : hero.id === 'beravor'
+      ? ['fortitude', 'agility', 'wisdom', 'strength']
+      : ['fortitude', 'agility', 'wisdom', 'strength'];
+  return order.find((st) => (hero.levels?.[st] ?? 0) < 2) ?? 'wisdom';
+}
 /** Ambush (hero turn, step 2): a monster or minion at the hero's location forces
  *  combat before the hero may Travel (Move/Explore). Returns true while a foe is
  *  present and the hero must engage it first. */

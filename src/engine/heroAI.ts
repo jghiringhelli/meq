@@ -106,29 +106,6 @@ function heroStat(cat: Catalog, h: HeroState, stat: 'fortitude' | 'strength' | '
   return ((cat.heroes[h.id] as any)?.[stat] ?? 0) + (h.statBonus?.[stat] ?? 0);
 }
 
-/** Whether Sauron currently has a plot in play that actually matters — a marker
- *  moving 3/turn (always urgent), or a 2/turn plot that would push its own
- *  marker to trigger the Finale (reach it) or the Shadow Falls (with the other
- *  two markers already there). Small 1/turn plots don't qualify: they aren't
- *  worth burning a Character's one-shot ability over. */
-function importantActivePlot(s: GameState, cat: Catalog): boolean {
-  const st = s.story.sauron ?? { yellow: 0, red: 0, black: 0 };
-  for (const e of s.sauron.activePlots ?? []) {
-    const plot = cat.plots.find((p) => p.id === e.eventId);
-    if (!plot) continue;
-    const advance = plot.advance ?? 1;
-    if (advance >= 3) return true;
-    if (advance >= 2) {
-      const marker = (plot.marker ?? 'red') as 'yellow' | 'red' | 'black';
-      const cur = st[marker] ?? 0;
-      const others = (['yellow', 'red', 'black'] as const).filter((m) => m !== marker).map((m) => st[m] ?? 0);
-      if (cur + advance >= STORY_FINALE) return true;
-      if (cur + advance >= SHADOW_FALLS && others.every((m) => m >= SHADOW_FALLS)) return true;
-    }
-  }
-  return false;
-}
-
 /** Whether the Finale (the single champion-vs-Ringwraiths last stand) is close
  *  enough that pre-Finale Training (Dain II) or a combat attribute (Boromir's
  *  Strength) is worth banking now rather than favor for the ongoing plot race. */
@@ -139,75 +116,66 @@ function finaleLooming(s: GameState): boolean {
   return heroSpaces <= 4 || leadMarker >= STORY_FINALE - 4 || s.story.turn >= 7;
 }
 
-/** Consult choice: favor (2, fungible, funds plot-breaking) vs. the Character's
- *  one-shot ability (never repeatable — the Character leaves the board either
- *  way). Rather than a hard yes/no cutoff, each option gets a WEIGHT built from
- *  the same state signals as before (a lightweight Markov-style scoring: the
- *  weights are just this decision's function of the current state, no history),
- *  and the strategy's own rng samples between them proportionally — so a
- *  marginal case sometimes goes the other way, while a clearly lopsided case
- *  (e.g. a hero stuck at 1 wisdom, or an urgent plot needing the favor NOW)
- *  still resolves the sensible way almost all the time. Rules of thumb baked
- *  into the weights, from actual play:
- *   - Wisdom (Gandalf) is scarce and powerful, especially with few heroes or a
- *     hero stuck at 1 — heavily favored.
- *   - Agility (Aragorn) is nearly as good as Strength but more versatile
- *     (evasion + Preparation-step card draws), so it leans toward taking it —
- *     unless an important plot needs this favor right now.
- *   - Strength (Boromir) only pays off in an actual fight, so it only leans
- *     toward the ability heading into the Finale window, and less so with an
- *     urgent plot in play.
- *   - Training (Dain II) pays off right before the last stand, not mid-race.
- *   - Draining the Shadow Pool (Thranduil) only matters if it actually delays
- *     something big, and only while the pool isn't already flush (diminishing
- *     returns once Sauron is sitting on a large war chest).
- *   - Randomly discarding Sauron's Shadow hand (Saruman) rarely lands on
- *     anything that matters: he draws plenty, and his genuinely dangerous cards
- *     already cost him Shadow Pool influence to play — favor keeps most of the
- *     weight, with just a small chance of the flashier play.
- *   - Unmodeled/utility characters (Théoden's Horse, etc.): favor keeps most of
- *     the weight. */
-function pickConsultChoice(s: GameState, cat: Catalog, hero: HeroState, character: string, rng: Rng): 'favor' | 'ability' {
-  const name = character.trim().toLowerCase();
-  const activeHeroCount = s.heroes.filter((h) => h.status === 'active').length;
-  const urgentPlot = importantActivePlot(s, cat);
-  // "2 fungible favor" is what breaks plots: take it almost always, unless the hero already
-  // has plenty or the Finale is near (then training/abilities are worth more).
-  const FAVOR_BASE = 50 + (hero.favor < 6 && !finaleLooming(s) ? 450 : 0);
-  let abilityWeight: number;
-  switch (name) {
-    case 'gandalf': {
-      const wis = heroStat(cat, hero, 'wisdom');
-      abilityWeight = 45 + (activeHeroCount <= 2 ? 40 : 0) + Math.max(0, 3 - wis) * 20;
-      break;
-    }
-    case 'aragorn': {
-      const agi = heroStat(cat, hero, 'agility');
-      abilityWeight = 45 + Math.max(0, 5 - agi) * 8 - (urgentPlot ? 35 : 0);
-      break;
-    }
-    case 'boromir': {
-      const str = heroStat(cat, hero, 'strength');
-      abilityWeight = 20 + (finaleLooming(s) ? 35 : 0) + Math.max(0, 5 - str) * 6 - (urgentPlot ? 30 : 0);
-      break;
-    }
-    case 'dain ii':
-    case 'dain':
-      abilityWeight = 15 + (finaleLooming(s) ? 55 : 0);
-      break;
-    case 'thranduil': {
-      const flush = s.sauron.influence > 6;
-      abilityWeight = s.sauron.influence <= 0 ? 0 : 12 + (urgentPlot ? 48 : 0) - (flush ? 25 : 0);
-      break;
-    }
-    default:
-      abilityWeight = 6; // e.g. Saruman: rarely worth it, but not impossible
-  }
-  abilityWeight = Math.max(0, abilityWeight);
-  const p = abilityWeight / (abilityWeight + FAVOR_BASE);
-  return rng() < p ? 'ability' : 'favor';
+/** A fight worth preparing for is close: a minion within a few hops. */
+function importantFightSoon(s: GameState, cat: Catalog, hero: HeroState): boolean {
+  const minionLocs = Object.entries(s.map.minionsAt ?? {}).filter(([, m]) => (m?.length ?? 0) > 0).map(([l]) => l as LocationId);
+  if (!minionLocs.length) return false;
+  const f = hopField(cat, [hero.location]);
+  return minionLocs.some((l) => (f.get(l) ?? 99) <= 3);
 }
 
+/** Consult choice: 2 favor (fungible, funds plot-breaking) vs. the Character's one-shot
+ *  ability. Each ability is given a value on the same scale as the favor and taken only
+ *  when it beats it, with a little noise so marginal cases vary:
+ *   - Horse (Théoden) is a large, permanent saving on every hop: taken unless he has one.
+ *   - Wisdom (Gandalf) matters most to Thálin; Agility (Aragorn) most to Beravor; both are
+ *     capped at two raises, so a maxed stat is worth nothing.
+ *   - Strength (Boromir) is the least useful attribute.
+ *   - Training (Dain) pays off before an important fight (a minion near, the Finale).
+ *   - Draining the Shadow Pool (Thranduil) only when it actually delays a plot: the pool
+ *     now affords a plot whose cost it would no longer reach after the drain.
+ *   - Saruman's random discard and Denethor's story push are not worth the favor. */
+function pickConsultChoice(s: GameState, cat: Catalog, hero: HeroState, character: string, rng: Rng): 'favor' | 'ability' {
+  const name = character.trim().toLowerCase();
+  const room = (stat: 'fortitude' | 'strength' | 'agility' | 'wisdom') => (hero.levels?.[stat] ?? 0) < 2;
+  // Favor is worth more the poorer the hero is, less once he can already break a plot.
+  const favorValue = (hero.favor < 3 ? 130 : hero.favor < 6 ? 100 : 60) + (finaleLooming(s) ? -20 : 0);
+  let ability = 0;
+  switch (name) {
+    case 'théoden':
+    case 'theoden':
+      ability = hasItem(hero, 'item-horse', 'Horse') ? 0 : 140;
+      break;
+    case 'gandalf':
+      ability = room('wisdom') ? (hero.id === 'thalin' ? 130 : 70) : 0;
+      break;
+    case 'aragorn':
+      ability = room('agility') ? (hero.id === 'beravor' ? 130 : 60) : 0;
+      break;
+    case 'boromir':
+      ability = room('strength') ? 20 + (finaleLooming(s) ? 25 : 0) : 0;
+      break;
+    case 'dain ii':
+    case 'dain':
+      ability = 20 + (finaleLooming(s) ? 90 : 0) + (importantFightSoon(s, cat, hero) ? 70 : 0);
+      break;
+    case 'thranduil': {
+      const pool = s.sauron.influence;
+      const delays = cat.plots.some((p) => {
+        const c = Number(p.influenceCost);
+        return Number.isFinite(c) && !p.starting && c <= pool && c > pool - 2;
+      });
+      ability = delays ? 120 : 0;
+      break;
+    }
+    case 'saruman':
+      ability = 4;
+      break;
+    default:
+      ability = 0;
+  }
+  return ability * (0.85 + 0.3 * rng()) > favorValue ? 'ability' : 'favor';
+}
 // Routing weights (all in "extra safe-steps" units, so they trade off against
 // real distance): a human detours several safe hops rather than eat a peril,
 // dodges monster-held nodes, and prefers matching-terrain moves (1 card) over
