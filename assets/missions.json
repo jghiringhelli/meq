@@ -64,7 +64,7 @@
     {
       "id": "mission-sauron-to-find-them-all",
       "name": "To Find Them All",
-      "text": "Sauron wins if he has either the Ringwraiths in play or 6 influence on The Shire.",
+      "text": "Sauron wins if he has either the Ringwraiths in The Shire or 6 influence on The Shire.",
       "effectKey": "",
       "condition": {
         "kind": "ringwraithsOrShireInfluence",

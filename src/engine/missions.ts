@@ -45,8 +45,8 @@ export function evalMission(cond: MissionCondition | null | undefined, s: GameSt
     case 'sauronInfluenceAtLeast':
       return s.sauron.influence >= cond.n;
     case 'ringwraithsOrShireInfluence': {
-      const ringwraithsInPlay = Object.values(s.map.minionsAt ?? {})
-        .some((a) => a.some((m) => m === 'minion-ringwraiths'));
+      const ringwraithsInPlay = (s.map.minionsAt?.['the-shire'] ?? [])
+        .some((m) => m === 'minion-ringwraiths');
       // Influence on The Shire location specifically (not the whole region).
       const shireInfluence = influenceAt(s, 'the-shire');
       return ringwraithsInPlay || shireInfluence >= cond.n;
