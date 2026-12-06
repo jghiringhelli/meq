@@ -316,7 +316,7 @@ export const AI_TUNE = {
   fightHand: 2,      // ...or with fewer cards in hand than this
   soften: 1,         // 1 = a teammate wears down the minion blocking a plot before the breaker arrives
   havenRest: 1,      // 1 = rest in a Haven whenever damage/corruption can be healed there
-  exploreIdle: 1,    // 1 = explore instead of sitting out when healthy
+  stopDraw: 1,       // 1 = end the turn on a good Encounter draw rather than step on into peril/foes
 };
 // each card beyond the first on one hop costs extra: moving must cost ONE card almost always
 const EXTRA_CARD_W = () => AI_TUNE.extraCardW;
@@ -1248,7 +1248,7 @@ function softenPlan(s: GameState, cat: Catalog): { loc: LocationId; breaker: Her
  *  `fightLife` life cards or `fightHand` cards in hand). Recover instead, or stay put —
  *  unless Sauron is near a win or he is the designated softener. Forced fights
  *  (ambush on arrival) are unaffected. Also: rest in Havens whenever it heals, and
- *  explore rather than sit out when healthy. */
+ *  end the turn on a worthwhile Encounter draw rather than step on into peril. */
 const baseMissionAction = missionAware.heroAction;
 missionAware.heroAction = (s, cat, heroId, rng) => {
   let act = baseMissionAction(s, cat, heroId, rng);
@@ -1275,9 +1275,10 @@ missionAware.heroAction = (s, cat, heroId, rng) => {
       && (act.kind === 'end' || act.kind === 'explore') && (hero.damagePool.length > 0 || hero.corruption > 0)) {
     act = { kind: 'rest' };
   }
-  if (AI_TUNE.exploreIdle && act.kind === 'end' && hero.life >= AI_TUNE.fightLife + 3 && hero.hand.length >= 3
-      && canExplore(s, cat, heroId) && !fightAhead(s, hero, hero.location)) {
-    act = { kind: 'explore' };
+  if (AI_TUNE.stopDraw && act.kind === 'move' && hero.hasMovedThisTurn && !act.soften && !sauronThreatUrgent(s)
+      && !hero.encounterStepDone && canExplore(s, cat, heroId) && !isPerilous(s, cat, hero.location, heroWisdom(cat, hero))
+      && (isPerilous(s, cat, act.to, heroWisdom(cat, hero)) || fightAhead(s, hero, act.to))) {
+    return { kind: 'end' };
   }
   return act;
 };
