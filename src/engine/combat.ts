@@ -393,7 +393,7 @@ function runBout(s: GameState, cat: Catalog): GameState {
     const aType = aCard && !out.attacker.canceled ? (aCard.type as CombatType) : '';
     const dType = dCard && !out.defender.canceled ? (dCard.type as CombatType) : '';
     const prevented = dType === 'melee' ? Math.max(0, Math.min(out.attacker.finalAtk, out.defender.finalDef)) : 0;
-    const monMax = cat.monsters[pc.defender.refId]?.fortitude ?? pc.defender.life;
+    const monMax = cat.monsters[pc.defender.refId]?.health ?? pc.defender.life;
     const rawDmgToHero = dmgToAttacker;
     const post = applyMonsterPostBout(s, cat, {
       refId: monRef, attackerType: aType, defenderType: dType,

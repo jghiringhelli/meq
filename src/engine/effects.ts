@@ -257,8 +257,8 @@ export function resolveBout(
   // 3. printed-stat reductions (this-round spec + carried reduceOppDef).
   //    Manual: a stat REDUCED to 0 is locked and cannot be raised again.
   const applyReductions = (src: Work, tgt: Work) => {
-    const cutDef = (v: number) => { tgt.def = Math.max(v, tgt.defenseFloor); if (tgt.def === 0) tgt.defLocked = true; };
-    const cutAtk = (v: number) => { tgt.atk = Math.max(v, 0); if (tgt.atk === 0) tgt.atkLocked = true; };
+    const cutDef = (v: number) => { tgt.def = Math.max(Math.min(tgt.def, v), tgt.defenseFloor); if (tgt.def === 0) tgt.defLocked = true; };
+    const cutAtk = (v: number) => { tgt.atk = Math.max(Math.min(tgt.atk, v), 0); if (tgt.atk === 0) tgt.atkLocked = true; };
     if (src.spec?.reduceOppDef !== undefined) cutDef(src.spec.reduceOppDef);
     if (src.spec?.reduceOppAtk !== undefined) cutAtk(src.spec.reduceOppAtk);
     for (const m of src.carry) {

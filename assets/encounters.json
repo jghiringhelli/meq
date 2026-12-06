@@ -1448,34 +1448,24 @@
             }
           },
           {
+            "k": "op",
+            "atom": {
+              "op": "gainFavor",
+              "n": 2
+            }
+          },
+          {
             "k": "choice",
-            "prompt": "Choose one",
+            "prompt": "Then choose one",
             "options": [
               {
-                "label": "Gain 2 favor. you may then discard all corruption cards from your hero",
+                "label": "Discard all Corruption cards from your hero",
                 "cost": null,
                 "eff": {
-                  "k": "seq",
-                  "steps": [
-                    {
-                      "k": "op",
-                      "atom": {
-                        "op": "gainFavor",
-                        "n": 2
-                      }
-                    },
-                    {
-                      "k": "optional",
-                      "prompt": "You may then discard all Corruption cards from your hero",
-                      "cost": null,
-                      "eff": {
-                        "k": "op",
-                        "atom": {
-                          "op": "discardAllCorruption"
-                        }
-                      }
-                    }
-                  ]
+                  "k": "op",
+                  "atom": {
+                    "op": "discardAllCorruption"
+                  }
                 }
               },
               {
@@ -1696,8 +1686,7 @@
           {
             "k": "op",
             "atom": {
-              "op": "discardHand",
-              "n": 99
+              "op": "handToLife"
             }
           },
           {

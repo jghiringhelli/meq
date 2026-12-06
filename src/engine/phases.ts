@@ -16,7 +16,7 @@ import { maybeDrawPeril, advancePlots, drawShadow, drawPlots, playShadow, playSh
 import { beginCombat } from './combat';
 import { influenceAt, clearInfluenceAt, enforceInfluenceRules, isPerilous } from './influence';
 import { tryCompleteQuestsOnExplore, questSubstituteMonster } from './quests';
-import { cleanseAtRest, corruptionRestDefeatSteps, corruptionEncounterDraw, corruptionHandLimit, corruptionTravelCap, grantFavor } from './corruption';
+import { cleanseAtRest, corruptionRestDefeatSteps, corruptionEncounterDraw, corruptionHandLimit, corruptionTravelCap, corruptionStatPenalty, grantFavor } from './corruption';
 
 // ---------------- Hero actions (during HeroActions phase) ----------------
 
@@ -296,6 +296,7 @@ function encounterAffects(cat: Catalog, cardId: CardId, locId: LocationId): bool
   const loc = cat.locations[locId];
   if (!enc || !loc) return false;
   const printed = enc.location.trim().toLowerCase();
+  if (printed.startsWith('any location in')) return enc.regionColor === loc.regionColor; // "…in Mordor" etc.
   if (printed.startsWith('any location')) return true;
   return printed === loc.name.toLowerCase();
 }
@@ -648,7 +649,7 @@ function runHeroRefresh(s: GameState, cat: Catalog): GameState {
     // hero's fortitude every turn. Cards ACCUMULATE — there is no hand limit
     // (only certain Shadow cards force a discard down to five) — so this is an
     // additive draw of `fortitude` cards, NOT a top-up to `fortitude`.
-    const fort = cat.heroes[hero.id].fortitude + (hero.statBonus?.fortitude ?? 0);
+    const fort = Math.max(0, cat.heroes[hero.id].fortitude + (hero.statBonus?.fortitude ?? 0) + corruptionStatPenalty(cat, hero, 'fortitude'));
     // The Setup starting hand already covers the first turn's draw — skip it once.
     if (hero.startingHandReady) hero.startingHandReady = false;
     else drawFromLifePool(hero, fort);
@@ -1049,7 +1050,7 @@ function eyeTakeBestAction(s: GameState, cat: Catalog, frac: number, logMsg: (m:
         return `influence×${yld}`;
       }
       case 'draw': {
-        drawShadow(s, cat, yld);
+        drawShadow(s, cat, s.sauron.shadowHand.length + yld);
         drawPlots(s, cat, yld, logMsg);
         logMsg(`Draw action (space ${yld}): drew ${yld} Shadow & ${yld} Plot cards`);
         return `draw×${yld}`;
