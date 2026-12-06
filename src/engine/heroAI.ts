@@ -47,7 +47,7 @@ export interface HeroStrategy {
 export type HeroAction =
   | { kind: 'engage'; monsterId: string }
   | { kind: 'explore' }
-  | { kind: 'move'; to: LocationId; plan?: { key: string; targets: string[] } }
+  | { kind: 'move'; to: LocationId; plan?: { key: string; targets: string[] }; soften?: LocationId }
   | { kind: 'rest' }
   | { kind: 'counter-plot' }
   | { kind: 'retrieve-favor' }
@@ -314,6 +314,9 @@ export const AI_TUNE = {
   tripLossMax: 3,
   fightLife: 5,      // never step into an avoidable fight with fewer life cards than this (0 = off)
   fightHand: 2,      // ...or with fewer cards in hand than this
+  soften: 1,         // 1 = a teammate wears down the minion blocking a plot before the breaker arrives
+  havenRest: 1,      // 1 = rest in a Haven whenever damage/corruption can be healed there
+  exploreIdle: 1,    // 1 = explore instead of sitting out when healthy
 };
 // each card beyond the first on one hop costs extra: moving must cost ONE card almost always
 const EXTRA_CARD_W = () => AI_TUNE.extraCardW;
@@ -1214,18 +1217,69 @@ export const missionAware: HeroStrategy = {
   },
 };
 
+/** Softener coordination: when a plot sits under a minion and a teammate can afford
+ *  to break it, ANOTHER hero walks in first and fights all-out (damage over survival),
+ *  expecting to fall — the minion keeps the damage, so the breaker faces a wounded
+ *  foe. Deterministic from shared state, so every hero derives the same roles. */
+function softenPlan(s: GameState, cat: Catalog): { loc: LocationId; breaker: HeroId; softener: HeroId } | null {
+  if (!AI_TUNE.soften) return null;
+  const heroes = s.heroes.filter((h) => h.status === 'active').slice().sort((a, b) => (a.id < b.id ? -1 : 1));
+  if (heroes.length < 2) return null;
+  for (const e of worthyPlots(s, cat)) {
+    const loc = e.location as LocationId | undefined;
+    const ids = loc ? (s.map.minionsAt?.[loc] ?? []) : [];
+    if (!loc || !ids.length) continue;
+    const health = ids.reduce((t, id) => t + (s.map.minionHealth?.[id] ?? cat.minions[id]?.health ?? 0), 0);
+    if (health <= 2) continue; // already worn down: the breaker can finish it
+    const cost = cat.plots.find((p) => p.id === e.eventId)?.favorToCounter ?? 2;
+    const rich = heroes.slice().sort((a, b) => b.favor - a.favor);
+    const breaker = rich[0];
+    if (breaker.favor < cost) continue;
+    const dist = (h: HeroState) => weightedDistField(s, cat, new Set<LocationId>([loc]), h).get(h.location) ?? Infinity;
+    if (!Number.isFinite(dist(breaker))) continue;
+    const cands = heroes.filter((h) => h.id !== breaker.id && h.life >= 2 && h.hand.length >= 1 && Number.isFinite(dist(h)) && dist(h) <= 12)
+      .sort((a, b) => dist(a) - dist(b));
+    if (cands.length) return { loc, breaker: breaker.id, softener: cands[0].id };
+  }
+  return null;
+}
+
 /** Fighting is never a goal: do not walk into an avoidable fight on fumes (under
  *  `fightLife` life cards or `fightHand` cards in hand). Recover instead, or stay put —
- *  unless Sauron is near a win. Forced fights (ambush on arrival) are unaffected. */
+ *  unless Sauron is near a win or he is the designated softener. Forced fights
+ *  (ambush on arrival) are unaffected. Also: rest in Havens whenever it heals, and
+ *  explore rather than sit out when healthy. */
 const baseMissionAction = missionAware.heroAction;
 missionAware.heroAction = (s, cat, heroId, rng) => {
-  const act = baseMissionAction(s, cat, heroId, rng);
-  if (act.kind !== 'move') return act;
+  let act = baseMissionAction(s, cat, heroId, rng);
   const hero = s.heroes.find((h) => h.id === heroId)!;
-  if (!fightAhead(s, hero, act.to) || sauronThreatUrgent(s)) return act;
-  if (hero.life >= AI_TUNE.fightLife && hero.hand.length >= AI_TUNE.fightHand) return act;
-  if (!hero.hasMovedThisTurn && !hero.restedThisTurn && restGain(cat, hero, canUseHaven(s, cat, hero)) >= 1) return { kind: 'rest' };
-  return { kind: 'end' };
+  const sp = softenPlan(s, cat);
+  const keep = act.kind === 'counter-plot' || act.kind === 'trade-favor' || act.kind === 'survey' || act.kind === 'consult'
+    || (act.kind === 'move' && !!act.plan);
+  if (sp && sp.softener === heroId && !keep && hero.location !== sp.loc && hero.life >= 2) {
+    const step = legalStepToward(s, cat, hero, new Set([sp.loc]));
+    if (step) return { kind: 'move', to: step, soften: sp.loc };
+  }
+  // The breaker waits to step onto a still-unhurt minion while his softener is on the way.
+  if (sp && sp.breaker === heroId && act.kind === 'move' && act.to === sp.loc) {
+    const ids = s.map.minionsAt?.[sp.loc] ?? [];
+    const unhurt = ids.every((id) => (s.map.minionHealth?.[id] ?? Infinity) >= (cat.minions[id]?.health ?? 0));
+    if (unhurt) return { kind: 'end' };
+  }
+  if (act.kind === 'move' && fightAhead(s, hero, act.to) && !act.soften && !sauronThreatUrgent(s)
+      && (hero.life < AI_TUNE.fightLife || hero.hand.length < AI_TUNE.fightHand)) {
+    if (!hero.hasMovedThisTurn && !hero.restedThisTurn && restGain(cat, hero, canUseHaven(s, cat, hero)) >= 1) return { kind: 'rest' };
+    return { kind: 'end' };
+  }
+  if (AI_TUNE.havenRest && canUseHaven(s, cat, hero) && !hero.hasMovedThisTurn && !hero.restedThisTurn
+      && (act.kind === 'end' || act.kind === 'explore') && (hero.damagePool.length > 0 || hero.corruption > 0)) {
+    act = { kind: 'rest' };
+  }
+  if (AI_TUNE.exploreIdle && act.kind === 'end' && hero.life >= AI_TUNE.fightLife + 3 && hero.hand.length >= 3
+      && canExplore(s, cat, heroId) && !fightAhead(s, hero, hero.location)) {
+    act = { kind: 'explore' };
+  }
+  return act;
 };
 
 /** Hand size above which sitting out is no longer free: Storms of Mordor-style effects
@@ -1344,9 +1398,10 @@ function applyCoerced(s: GameState, cat: Catalog, heroId: HeroId, act: HeroActio
       const r = heroMove(s, cat, heroId, act.to);
       const h = r.heroes.find((x) => x.id === heroId);
       if (h && act.plan && h.location === act.to) h.aiPlan = act.plan;
+      if (h) { if (act.soften) h.aiSoften = act.soften; else delete h.aiSoften; }
       return r;
     }
-    case 'rest': { const r = heroRest(s, cat, heroId); const h = r.heroes.find((x) => x.id === heroId); if (h) delete h.aiPlan; return r; }
+    case 'rest': { const r = heroRest(s, cat, heroId); const h = r.heroes.find((x) => x.id === heroId); if (h) { delete h.aiPlan; delete h.aiSoften; } return r; }
     case 'counter-plot': return heroDiscardPlot(s, cat, heroId);
     case 'retrieve-favor': return heroRetrieveFavor(s, cat, heroId);
     case 'consult': return heroConsultCharacter(s, cat, heroId, act.character, act.choice);
