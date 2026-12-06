@@ -387,6 +387,9 @@ export interface HeroState {
   /** AI commitment: the plot trip this hero set out on. Kept until the plot is gone,
    *  the hero arrives, or he is defeated — so the plan is not re-litigated every step. */
   aiPlan?: { key: string; targets: string[] };
+  /** AI softener role: the plot location whose minion this hero is wearing down for
+   *  a teammate to break — he fights it all-out (damage over survival). */
+  aiSoften?: string;
   /** A foe the hero MUST fight before travelling (Flocks of Crebain's forceCombat);
    *  it overrides skipAmbush, which only waives the normal Ambush step. */
   forcedFoe?: string;

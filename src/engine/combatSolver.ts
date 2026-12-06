@@ -239,8 +239,13 @@ export function solveCombatOption(
 ): string {
   if (!s.pendingCombat || !s.pendingChoice || !options.length) return options[0]?.id;
   const ctx = combatContext(s, cat);
-  if (s.pendingChoice.kind === 'combat-prep') return choosePrepOption(s, cat, options, ctx, cfg.weights);
-  return chooseCardOption(s, cat, options, ctx, cfg.weights);
+  const hero = s.heroes.find((h) => h.id === ctx.heroId);
+  // A softener spends himself: damage dealt counts for more, his own survival for less.
+  const w = hero?.aiSoften && hero.aiSoften === s.pendingCombat.locationId
+    ? { ...cfg.weights, killProgress: cfg.weights.killProgress * 1.8, damage: cfg.weights.damage * 0.4, heroDeath: cfg.weights.heroDeath * 0.25, caution: 0 }
+    : cfg.weights;
+  if (s.pendingChoice.kind === 'combat-prep') return choosePrepOption(s, cat, options, ctx, w);
+  return chooseCardOption(s, cat, options, ctx, w);
 }
 
 /** Bind a solver config into a HeroStrategy.combatOption. */

@@ -97,6 +97,23 @@ describe('hero AI plot priorities', () => {
     expect(has(t, 'fornost')).toBe(true);
   });
 });
+describe('hero AI softener', () => {
+  it('sends the poorer hero in first against a minion blocking a plot the richer hero can break', () => {
+    const s = twoHeroGame();
+    s.heroes[0].favor = 4;
+    s.heroes[1].favor = 0;
+    s.heroes[0].location = 'edoras';
+    s.heroes[1].location = 'edoras';
+    s.sauron.activePlots = [{ eventId: 'rise-of-the-uruk-hai', location: 'fornost' } as any];
+    const minion = Object.values(cat.minions).find((m) => m.health > 2)!.id;
+    (s.map.minionsAt ||= {})['fornost'] = [minion as any];
+    const act = missionAware.heroAction(s, cat, s.heroes[1].id, (() => 0.5) as any);
+    expect(act.kind === 'move' && act.soften === 'fornost').toBe(true);
+    const breaker = missionAware.heroAction(s, cat, s.heroes[0].id, (() => 0.5) as any);
+    expect(breaker.kind === 'move' && !breaker.soften).toBe(true);
+  });
+});
+
 describe('hero AI commitment', () => {
   it('drops a commitment when a more dangerous plot appears that only he can afford', () => {
     const s = twoHeroGame();
