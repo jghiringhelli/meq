@@ -461,7 +461,12 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
       }
       return `Sauron discards ${done} Shadow card(s)`;
     }
-    case 'advanceStory': s.story.sauronProgress += atom.n; return `Sauron advances ${atom.n}`;
+    case 'advanceStory': {
+      // "Advance Sauron's yellow marker" (Agents of Saruman) — never the hero clock.
+      const st = (s.story.sauron ||= { yellow: 0, red: 0, black: 0 });
+      st.yellow = clamp(st.yellow + atom.n, 0, STORY_FINALE);
+      return `Sauron's yellow marker advances ${atom.n}`;
+    }
     case 'endTurn': hero.actionsRemaining = 0; return 'turn ends';
     case 'reusable': return 'card returns to deck';
     case 'lookSauronHand': {

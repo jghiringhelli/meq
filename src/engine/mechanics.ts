@@ -273,6 +273,7 @@ export function defeatHero(s: GameState, cat: Catalog, hero: HeroState): void {
   recoverHero(s, hero);
   hero.status = 'active';
   hero.actionsRemaining = 0;
+  hero.encounterStepDone = true; // the defeat sequence ends the turn: no Encounter step
   log(s, 'hero-defeated', hero.id, `${cat.heroes[hero.id].name} defeated → Sauron's ${moved ?? 'leftmost'} marker advances, loses favor/item, recovers at ${haven ?? hero.location}`);
 }
 

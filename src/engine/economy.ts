@@ -254,7 +254,7 @@ export function heroConsultCharacter(
   // gives the hero 1 Corruption (A Dark Messenger, Saruman/Wormtongue/Denethor).
   const active = new Set((s.sauron.activePlots ?? []).map((p) => p.eventId));
   for (const [plotId, tainted] of Object.entries(CONSULT_CORRUPTION_PLOTS)) {
-    if (active.has(plotId) && character === tainted) {
+    if (active.has(plotId) && character.trim().toLowerCase() === tainted.toLowerCase()) {
       gainCorruption(s, cat, heroId, 1);
       log(s, 'plot-effect', heroId, `${tainted} is corrupted (${plotId}): hero gains 1 Corruption`);
       break;
@@ -289,6 +289,7 @@ export function heroDiscardPlot(state: GameState, cat: Catalog, heroId: HeroId):
   if (hero.favor < cost) throw new Error(`Need ${cost} favor to counter ${plot?.name ?? target.eventId}`);
   hero.favor -= cost;
   s.sauron.activePlots = (s.sauron.activePlots ?? []).filter((e) => e !== target);
+  (s.sauron.plotDiscard ??= []).push(target.eventId);
   log(s, 'hero-discard-plot', heroId, `countered plot ${plot?.name ?? target.eventId} (paid ${cost} favor, ${hero.favor} left)`);
   return s;
 }

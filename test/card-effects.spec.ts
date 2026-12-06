@@ -674,11 +674,13 @@ describe('atom: forcePeril', () => {
 // Story markers / Sauron economy
 // ---------------------------------------------------------------------------
 describe('atom: advanceStory / sauronDrawPlot', () => {
-  it('advanceStory pushes the Sauron clock by n', () => {
+  it('advanceStory advances Sauron\'s yellow marker (not the hero clock)', () => {
     const s = freshGame();
     s.story.sauronProgress = 2;
+    const y = s.story.sauron?.yellow ?? 0;
     applyAtom(s, cat, activeId(s), { op: 'advanceStory', n: 3 });
-    expect(s.story.sauronProgress).toBe(5);
+    expect(s.story.sauronProgress).toBe(2);
+    expect(s.story.sauron?.yellow).toBe(y + 3);
   });
 
   it('sauronDrawPlot draws a real plot from the deck into Sauron\'s hand', () => {
