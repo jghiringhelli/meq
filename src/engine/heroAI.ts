@@ -312,6 +312,8 @@ export const AI_TUNE = {
   mobilityW: 3,
   commitEdge: 8,
   tripLossMax: 3,
+  fightLife: 5,      // never step into an avoidable fight with fewer life cards than this (0 = off)
+  fightHand: 2,      // ...or with fewer cards in hand than this
 };
 // each card beyond the first on one hop costs extra: moving must cost ONE card almost always
 const EXTRA_CARD_W = () => AI_TUNE.extraCardW;
@@ -1210,6 +1212,20 @@ export const missionAware: HeroStrategy = {
     }
     return idlePlay(s, cat, hero);
   },
+};
+
+/** Fighting is never a goal: do not walk into an avoidable fight on fumes (under
+ *  `fightLife` life cards or `fightHand` cards in hand). Recover instead, or stay put —
+ *  unless Sauron is near a win. Forced fights (ambush on arrival) are unaffected. */
+const baseMissionAction = missionAware.heroAction;
+missionAware.heroAction = (s, cat, heroId, rng) => {
+  const act = baseMissionAction(s, cat, heroId, rng);
+  if (act.kind !== 'move') return act;
+  const hero = s.heroes.find((h) => h.id === heroId)!;
+  if (!fightAhead(s, hero, act.to) || sauronThreatUrgent(s)) return act;
+  if (hero.life >= AI_TUNE.fightLife && hero.hand.length >= AI_TUNE.fightHand) return act;
+  if (!hero.hasMovedThisTurn && !hero.restedThisTurn && restGain(cat, hero, canUseHaven(s, cat, hero)) >= 1) return { kind: 'rest' };
+  return { kind: 'end' };
 };
 
 /** Hand size above which sitting out is no longer free: Storms of Mordor-style effects
