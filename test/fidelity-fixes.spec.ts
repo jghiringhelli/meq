@@ -8,7 +8,7 @@ import { adjacentLocations } from '../src/engine/sauronPlay';
 import { eyePlaceInfluenceOnce } from '../src/engine/ai';
 import { applyAction } from '../src/engine/actions';
 import { influenceAt } from '../src/engine/influence';
-import { applyHeroAction, mulberry32 } from '../src/engine/heroAI';
+import { applyHeroAction, mulberry32, missionAware } from '../src/engine/heroAI';
 import { beginCombat } from '../src/engine/combat';
 import { solveCombatOption } from '../src/engine/combatSolver';
 
@@ -537,6 +537,17 @@ describe('One combat per entry — other foes at the location wait for the next 
 });
 
 describe('Combat preparation — the hero AI never enters a fight with an empty hand', () => {
+  it('does not step into an avoidable fight with fewer than 5 life cards', () => {
+    const crebain = Object.values(cat.monsters).find((m) => m.name === 'Crebain')!.id;
+    const s = toHeroActions(freshGame());
+    const hero = s.heroes[s.activeHeroIndex];
+    const dests = legalMoves(cat, hero).map((m) => m.to);
+    for (const d of dests) s.map.monstersAt[d] = [crebain];
+    hero.deck = hero.deck.slice(0, 3);
+    hero.life = hero.deck.length;
+    const act = missionAware.heroAction(s, cat, hero.id, mulberry32(1));
+    expect(act.kind === 'move' && dests.includes(act.to)).toBe(false);
+  });
   it('draws combat cards with its agility instead of keeping it all as strength', () => {
     const crebain = Object.values(cat.monsters).find((m) => m.name === 'Crebain')!.id;
     for (const h of freshGame().heroes) {
