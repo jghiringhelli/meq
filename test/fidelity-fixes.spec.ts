@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { cat, freshGame, minions, toHeroActions } from './helpers';
 import { gameStage, hasItem, legalMoves, ambushPending, bestStatToRaise } from '../src/engine/mechanics';
 import { deployMinion } from '../src/engine/setup';
-import { heroRest, heroMove, resolveCombatOrPeril, canExplore, eventLocationByName } from '../src/engine/phases';
+import { heroRest, heroMove, engageableMonsters, resolveCombatOrPeril, canExplore, eventLocationByName } from '../src/engine/phases';
 import { canSurvey, heroSurvey, resolveSurveyChoice } from '../src/engine/economy';
 import { adjacentLocations } from '../src/engine/sauronPlay';
 import { eyePlaceInfluenceOnce } from '../src/engine/ai';
@@ -517,6 +517,22 @@ describe('Flocks of Crebain — the forced combat survives its own skip-ambush',
     expect(ambushPending(s, hero, cat)).toBe(false);
     hero.forcedFoe = crebain;
     expect(ambushPending(s, hero, cat)).toBe(true);
+  });
+});
+
+describe('One combat per entry — other foes at the location wait for the next entry', () => {
+  it('after fighting one foe no other foe can be engaged or force a fight until re-entry', () => {
+    const [a, b] = Object.values(cat.monsters).filter((m) => m.name === 'Crebain' || m.name === 'Orc Patrol').map((m) => m.id);
+    let s = toHeroActions(freshGame());
+    const hero = s.heroes[s.activeHeroIndex];
+    const loc = hero.location;
+    s.map.monstersAt[loc] = [a, b ?? a];
+    expect(engageableMonsters(s, hero.id).length).toBe(2);
+    s = beginCombat(s, cat, hero.id, a, loc);
+    const h2 = s.heroes.find((x) => x.id === hero.id)!;
+    expect(h2.ambushFoughtAt).toBe(loc);
+    expect(engageableMonsters(s, hero.id)).toEqual([]);
+    expect(ambushPending(s, h2, cat)).toBe(false);
   });
 });
 

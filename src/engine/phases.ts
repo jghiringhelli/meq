@@ -265,6 +265,11 @@ export function heroRest(state: GameState, cat: Catalog, heroId: HeroId, opts?: 
 /** Monsters and minions at the hero's location that can be engaged this action. */
 export function engageableMonsters(state: GameState, heroId: HeroId): MonsterId[] {
   const hero = state.heroes.find((h) => h.id === heroId)!;
+  // Already fought here since entering: only a card-forced foe can still be engaged.
+  if (hero.ambushFoughtAt === hero.location) {
+    const forced = hero.forcedFoe;
+    return forced && state.map.monstersAt[hero.location]?.includes(forced) ? [forced] : [];
+  }
   const monsters = (state.map.monstersAt[hero.location] ?? []).filter((m): m is MonsterId => m != null);
   const minions = (state.map.minionsAt?.[hero.location] ?? []).filter((m): m is MonsterId => m != null);
   return [...minions, ...monsters];
