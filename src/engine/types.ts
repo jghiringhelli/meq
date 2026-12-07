@@ -209,6 +209,9 @@ export type Atom =
   | { op: 'training'; n: number }
   | { op: 'gainItem'; item: string }
   | { op: 'discardItem'; n: number }
+  | { op: 'discardItemNamed'; item: string }
+  | { op: 'discardCorruptionId'; id: CardId }
+  | { op: 'discardMonsterTokenAt'; location: LocationId; n: number }
   | { op: 'gainStat'; stat: 'fortitude' | 'strength' | 'agility' | 'wisdom' | 'choice'; n: number }
   | { op: 'moveAdjacent'; to?: LocationId }
   | { op: 'moveToEncounter'; location: string }

@@ -126,6 +126,17 @@ export function discardCorruption(s: GameState, _cat: Catalog, heroId: HeroId, n
   return removed;
 }
 
+/** Discard one specific held Corruption card (the hero's own choice). */
+export function discardCorruptionById(s: GameState, heroId: HeroId, cardId: CardId): boolean {
+  const h = hero(s, heroId);
+  const i = (h.corruptionCards ?? []).indexOf(cardId);
+  if (i < 0) return false;
+  h.corruptionCards.splice(i, 1);
+  (s.corruptionDiscard ??= []).push(cardId);
+  syncCorruption(h);
+  return true;
+}
+
 /** Remove ALL held Corruption cards (some Haven Events/Encounters). */
 export function discardAllCorruption(s: GameState, cat: Catalog, heroId: HeroId): number {
   const h = hero(s, heroId);
