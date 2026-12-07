@@ -1450,7 +1450,7 @@ function maybeBeginFinale(s: GameState, cat: Catalog): GameState {
     .sort((a, b) => handPower(b) - handPower(a))[0] ?? s.heroes[0];
   const note = `Finale contested (${trigger} reached the end, ${dom ?? 'neither'} dominant): ${wraith.name} (health ${s.sauron.finaleWraithHealth}, fortitude ${s.sauron.finaleWraithFortitude}, mod ${mod >= 0 ? '+' : ''}${mod}); Sauron reveals his secret mission — ${sauronMission?.name ?? 'unknown'}.`;
   const active = s.heroes.filter((h) => h.status === 'active');
-  if (s.humanSide === 'Hero' && active.length > 1) {
+  if (s.interactiveFinale && s.humanSide === 'Hero' && active.length > 1) {
     s.pendingFinaleChampion = { wraithId, heroIds: active.map((h) => h.id), note };
     return s;
   }

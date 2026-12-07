@@ -79,6 +79,7 @@ function run(o: Setup & { human?: boolean }): GameState {
   shapeSauronMission(s, o.sauronMission, o.sauronMet, o.sauron);
   s.phase = 'StoryAdvance'; s.activeSide = 'Hero'; s.activeHeroIndex = 0;
   s.humanSide = o.human ? 'Hero' : (null as never);
+  s.interactiveFinale = !!o.human;
   s = advance(s, cat);
   return s;
 }

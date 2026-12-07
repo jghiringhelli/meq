@@ -749,6 +749,8 @@ export interface GameState {
    *  (rulebook pp.22–23). Resolved via the `choosePeril` action. */
   /** Finale step 5 for human heroes: they pick the champion who fights the
    *  Ringwraith. Resolved via the `chooseChampion` action. */
+  /** Set by the app (not by self-play sims): human heroes pick the Finale champion. */
+  interactiveFinale?: boolean;
   pendingFinaleChampion?: { wraithId: string; heroIds: HeroId[]; note: string } | null;
   pendingPerilPick?: { heroId: HeroId; loc: LocationId; drawn: CardId[]; applicable: CardId[]; resumeEnterWindow?: { heroId: HeroId; loc: LocationId } } | null;
   /** A human-controlled Sauron's pending reaction Shadow window (rulebook p.20):

@@ -279,6 +279,7 @@ export default function App() {
     setSeed(fresh);
     heroRng.current = mulberry32(fresh ^ 0x9e3779b9);
     const s = newGame(catalog, fresh, heroIds, humanSide, humanSide === 'Sauron');
+    s.interactiveFinale = true;
     setState(s);
     setSetup(false);
     if (pendingHost) {
