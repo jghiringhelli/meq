@@ -16,7 +16,7 @@ import {
 } from './game';
 import { ambushPending, clone, neighbors, otherEnd, terrainsInHand, hasItem, havenLockedByPlot } from './mechanics';
 import { isPerilous } from './influence';
-import { corruptionBlocksSocial, corruptionFavorGainCap } from './corruption';
+import { corruptionBlocksSocial, corruptionFavorGainCap, corruptionStatPenalty } from './corruption';
 import { solveCombatOption } from './combatSolver';
 
 // ---- local PRNG (independent of the game rng) --------------------------
@@ -98,7 +98,7 @@ function nearestHavens(cat: Catalog, s?: GameState): Set<LocationId> {
 /** A hero's effective wisdom (base + persistent stat bonuses) — the attribute a
  *  location's influence is compared against to decide perilousness. */
 function heroWisdom(cat: Catalog, h: HeroState): number {
-  return (cat.heroes[h.id]?.wisdom ?? 0) + (h.statBonus?.wisdom ?? 0);
+  return (cat.heroes[h.id]?.wisdom ?? 0) + (h.statBonus?.wisdom ?? 0) + corruptionStatPenalty(cat, h, 'wisdom');
 }
 
 /** A hero's effective value of any attribute (base + persistent stat bonuses). */

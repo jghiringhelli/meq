@@ -2,9 +2,12 @@
 
 Found in the pre-beta fidelity audit and not fixed yet. Reports and PRs welcome.
 
-## Privacy`r`n- Online play now redacts hidden state per player (hands, decks, Sauron's plots/Shadow hand, secret missions, facedown monster tokens, seed). The host's own device still holds the full state, and some log lines may name hidden cards. Not yet tested with real browser peers.`r`n`r`n## Rules fidelity
+## Privacy
+- Online play now redacts hidden state per player (hands, decks, Sauron's plots/Shadow hand, secret missions, facedown monster tokens, seed). The host's own device still holds the full state, and some log lines may name hidden cards. Not yet tested with real browser peers.
+
+## Rules fidelity
 **Hero combat cards**
-- Eleanor: Rest draws only from the life pool; Retreat is forced to the first adjacent location.
+- Eleanor: Retreat is forced to the first adjacent location.
 - Strategize (reveal hand) is a no-op; Heightened Senses / Outmaneuver auto-declare the type.
 
 **Encounters**
@@ -22,10 +25,7 @@ Found in the pre-beta fidelity audit and not fixed yet. Reports and PRs welcome.
 - A human Sauron is still auto-resolved on the starting plot, Peril choice and some event choices.
 
 **Turn cycle**
-- resting advances a marker even if nothing is recovered.
 - A tie for the leftmost marker auto-picks yellow → black → red.
-- "No more than 2 monster tokens" ignores blank tokens.
-- Corruption stat penalties are applied to the hero draw but not to the peril Wisdom check.
 
 ## UI
 - Consult buttons say "Recruit".

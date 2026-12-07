@@ -53,13 +53,18 @@ function makeHeroCombatant(cat: Catalog, hero: { id: string; deck: CardId[]; han
   return c;
 }
 
-function drawCombat(state: GameState, c: Combatant, n: number): void {
+function drawCombat(state: GameState, c: Combatant, n: number, fromRest = false): void {
   for (let i = 0; i < n; i++) {
     if (c.deck.length === 0) {
       // A hero draws only from his life pool (the rest pool is NOT recycled
-      // mid-combat — that happens on the Rest step). A monster reshuffles its
-      // own spent combat deck.
-      if (c.kind === 'hero' || c.discard.length === 0) return;
+      // mid-combat — that happens on the Rest step), except cards that say
+      // "life pool or rest pool" (Eleanor's Rest), which take the top rest card.
+      // A monster reshuffles its own spent combat deck.
+      if (c.kind === 'hero') {
+        if (fromRest && c.discard.length) { c.hand.push(c.discard.pop()!); continue; }
+        return;
+      }
+      if (c.discard.length === 0) return;
       c.deck.push(...shuffle(state, c.discard));
       c.discard.length = 0;
     }
@@ -436,8 +441,8 @@ function runBout(s: GameState, cat: Catalog): GameState {
   if (out.defender.defeatsOpp) dealHeroDamage(pc.attacker, pc.attacker.deck.length + pc.attacker.hand.length);
 
   // extra draws granted by this round's effects (card abilities only)
-  if (out.attacker.draw) drawCombat(s, pc.attacker, out.attacker.draw);
-  if (out.defender.draw) drawCombat(s, pc.defender, out.defender.draw);
+  if (out.attacker.draw) drawCombat(s, pc.attacker, out.attacker.draw, true);
+  if (out.defender.draw) drawCombat(s, pc.defender, out.defender.draw, true);
   // forced random discards
   for (let i = 0; i < out.attacker.oppDiscardRandom; i++) discardRandom(s, pc.defender, dCid);
   for (let i = 0; i < out.defender.oppDiscardRandom; i++) discardRandom(s, pc.attacker, aCid);

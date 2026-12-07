@@ -15,7 +15,9 @@ export function totalFavor(s: GameState): number {
 }
 
 export function monstersInPlay(s: GameState): number {
-  return Object.values(s.map.monstersAt).reduce((n, a) => n + a.length, 0);
+  // Blank (false-rumor) tokens are monster tokens on the board too.
+  const rumors = Object.values(s.map.rumorsAt ?? {}).reduce((n, c) => n + c, 0);
+  return Object.values(s.map.monstersAt).reduce((n, a) => n + a.length, 0) + rumors;
 }
 
 export function minionsInPlay(s: GameState): number {

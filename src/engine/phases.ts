@@ -229,7 +229,8 @@ export function heroRest(state: GameState, cat: Catalog, heroId: HeroId, opts?: 
     return s;
   }
   // Errata: in a Haven a hero may rest (and heal) even if a minion is present.
-  if (loc?.kind !== 'stronghold' && (foesHere === 0 || inHaven)) restHero(s, hero);
+  const canRest = loc?.kind !== 'stronghold' && (foesHere === 0 || inHaven);
+  if (canRest) restHero(s, hero);
   if (inHaven) {
     healHero(s, hero);
     // Rest cleanse (rulebook p.26): discard one held Corruption card by paying
@@ -256,7 +257,12 @@ export function heroRest(state: GameState, cat: Catalog, heroId: HeroId, opts?: 
     }
   }
   hero.restedThisTurn = true;
-  // MEQ Rest: advance the leftmost (least-advanced) Sauron story marker one space
+  // A blocked Rest (foe present, or a Shadow Stronghold) is skipped: no marker advance.
+  if (!canRest) {
+    log(s, 'hero-rest', heroId, 'cannot rest here (foe present or Shadow Stronghold) — step skipped');
+    return s;
+  }
+  // Resting advances the leftmost (least-advanced) Sauron story marker one space
   // (two if the hero carries the Despondent Corruption card).
   const steps = corruptionRestDefeatSteps(cat, hero);
   let moved: string | undefined;
@@ -602,7 +608,7 @@ export function endHeroActions(state: GameState, cat: Catalog): GameState {
   // endHeroActions again (encounterStepDone guards against repeating the draw).
   if (hero.status === 'active' && !hero.encounterStepDone) {
     hero.encounterStepDone = true;
-    const wisdom = cat.heroes[hero.id].wisdom + (hero.statBonus?.wisdom ?? 0);
+    const wisdom = statValue(s, cat, hero.id, 'wisdom');
     if (!isPerilous(s, cat, hero.location, wisdom) && hero.perilousHere !== hero.location
         && !havenLockedByPlot(s, hero.location)) {
       if (runEncounterStep(s, cat, hero.id)) return s;
