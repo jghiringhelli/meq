@@ -44,6 +44,7 @@ import { advanceHeroSide, applyHeroAction, describeHeroAction, missionAware, mul
 import type { HeroAction } from './engine/heroAI';
 import { useGameSession } from './net/session';
 import { emptyRoster, rolesOf, SAURON_ROLE, markDisconnected, markReconnected, type Roster } from './net/roles';
+import { redactFor } from './net/redact';
 import { applyRemoteAction, claimRole as hostClaimRole, dropPlayer } from './net/host';
 import {
   saveGame, loadSavedGame, recordCompletedGame, listSavedGames, deleteSavedGame,
@@ -127,7 +128,7 @@ export default function App() {
       if (pending) { clearTimeout(pending); dropTimersRef.current.delete(playerId); }
       setRoster((r) => (r ? markReconnected(r, playerId) : r));
       const n = netRef.current; const s = stateRef.current; const r = rosterRef.current;
-      if (n && s) n.broadcastState(s);
+      if (n && s) n.broadcastState(s, viewFor(s, r));
       if (n && r) n.broadcastRoster(r);
     },
     onClaim: (playerId, name, role, release) => {
@@ -151,10 +152,14 @@ export default function App() {
   netRef.current = net;
 
   // Host: push authoritative state / roster to clients whenever they change.
+  // Each client gets a REDACTED view (hidden hands/decks/missions stay on the host);
+  // views depend on who holds which role, so a roster change re-sends the state too.
+  const viewFor = (s: GameState, r: Roster | null) => (pid: string) =>
+    redactFor(s, r && pid ? rolesOf(r, pid) : []);
   useEffect(() => {
-    if (net.role === 'host' && state) net.broadcastState(state);
+    if (net.role === 'host' && state) net.broadcastState(state, viewFor(state, rosterRef.current));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state]);
+  }, [state, roster]);
   // Dev/test hook: expose the live GameState so e2e validation can read the full
   // engine state (and run the same invariant checks as the headless validator)
   // after every UI action. Never enabled in production builds.
@@ -531,6 +536,14 @@ export default function App() {
     if (!roster) return false;
     return rolesOf(roster, net.playerId).includes(heroId);
   };
+  // May THIS viewer answer the pending Choice? Only the controller of the seat it belongs to.
+  const mayAnswerChoice = (() => {
+    const c = state.pendingChoice;
+    if (!c) return false;
+    if (c.seat === 'sauron') return iControlSauron;
+    const owner = state.heroes.find((h) => h.seat === c.seat)?.id ?? activeHero.id;
+    return iControlHero(owner);
+  })();
 
   // Single mutation seam. Every player intent becomes a serializable Action so
   // it can also be sent over the wire (multiplayer). In a networked client the
@@ -570,7 +583,9 @@ export default function App() {
   const doQuest = () => dispatch({ t: 'completeQuest', heroId: activeHero.id });
   const doDiscardPlot = () => dispatch({ t: 'discardPlot', heroId: activeHero.id });
   const doCleanse = () => dispatch({ t: 'cleanse', heroId: activeHero.id });
-  const doTradeFavor = (to: string) => dispatch({ t: 'tradeFavor', heroId: activeHero.id, toId: to, n: 1 });
+  const doTradeFavor = (from: string, to: string, n: number) => dispatch({ t: 'tradeFavor', heroId: from, toId: to, n });
+  const doTradeItem = (from: string, to: string, item: string) => dispatch({ t: 'tradeItem', heroId: from, toId: to, item });
+  const doTradeQuest = (from: string, to: string, cardId: string) => dispatch({ t: 'tradeQuest', heroId: from, toId: to, cardId });
   const doSurvey = () => dispatch({ t: 'survey', heroId: activeHero.id });
 
   const canQuestHere = inHeroActions && canCompleteQuest(state, cat, activeHero.id);
@@ -587,7 +602,7 @@ export default function App() {
     canSurvey: inHeroActions ? canSurvey(state, cat, activeHero.id) : false,
     onSurvey: doSurvey,
     onDarkPath: doDarkPath, onRetrieveFavor: doRetrieveFavor, onConsult: doConsult,
-    onQuest: doQuest, onDiscardPlot: doDiscardPlot, onCleanse: doCleanse, onTradeFavor: doTradeFavor,
+    onQuest: doQuest, onDiscardPlot: doDiscardPlot, onCleanse: doCleanse, onTradeFavor: doTradeFavor, onTradeItem: doTradeItem, onTradeQuest: doTradeQuest,
   };
 
   // Once the hero has taken his turn-ending action (Explore, Rest, etc.),
@@ -901,7 +916,7 @@ export default function App() {
 
       {state.pendingCombat && (
         <CombatBoard state={state} cat={cat}
-          onChoose={state.pendingChoice && (state.pendingChoice.seat !== 'sauron' || iControlSauron) ? doChoice : undefined} sauronView={iControlSauron} />
+          onChoose={state.pendingChoice && mayAnswerChoice ? doChoice : undefined} sauronView={iControlSauron} />
       )}
 
       {state.lastCombatSummary && !state.pendingCombat && !(iControlSauron && state.sauronCombatInfluence) && (
@@ -912,8 +927,11 @@ export default function App() {
         <CombatSummaryModal summary={historyView} cat={cat} readOnly onContinue={() => setHistoryView(null)} />
       )}
 
-      {state.pendingChoice && !state.pendingCombat && !state.lastCombatSummary && (
+      {state.pendingChoice && !state.pendingCombat && !state.lastCombatSummary && mayAnswerChoice && (
         <ChoiceModal cat={cat} choice={state.pendingChoice} onChoose={doChoice} />
+      )}
+      {state.pendingChoice && !state.pendingCombat && !state.lastCombatSummary && !mayAnswerChoice && (
+        <div className="choice-overlay"><div className="choice-modal"><p className="prompt muted">Waiting for another player to choose…</p></div></div>
       )}
 
       {state.pendingEncounter && !state.pendingCombat && !state.pendingChoice && !state.lastCombatSummary && (

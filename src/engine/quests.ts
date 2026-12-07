@@ -11,6 +11,7 @@ import { grantTraining, raiseAttribute } from './mechanics';
 import { restHero } from './heroLife';
 import { grantFavor } from './corruption';
 import { nextInt } from './rng';
+import { stepResolveTree } from './encounter';
 
 type Attr = 'fortitude' | 'strength' | 'agility' | 'wisdom';
 const ATTRS: Attr[] = ['fortitude', 'strength', 'agility', 'wisdom'];
@@ -269,7 +270,9 @@ export function resolveQuestRewardChoice(s: GameState, cat: Catalog, optionId: s
 function clearQuestMarker(s: GameState, heroId: HeroId): void {
   const qa = s.map.questAt;
   if (!qa) return;
+  const keep = new Set((s.heroes.find((h) => h.id === heroId)?.questCards ?? []).map((c) => c.target));
   for (const loc of Object.keys(qa)) {
+    if (keep.has(loc)) continue; // an Encounter Quest card still points here
     qa[loc] = qa[loc].filter((h) => h !== heroId);
     if (!qa[loc].length) delete qa[loc];
   }
@@ -320,9 +323,50 @@ export function questTaskReadyHere(s: GameState, cat: Catalog, heroId: HeroId): 
   return false;
 }
 
+/** Resolve an Encounter "Quest" card: apply its setup (steps before the Explore
+ *  atom) now, keep the card face-up with the hero, and defer the reward (steps
+ *  after) until he explores the target. Returns false if the card is not a
+ *  quest of that shape (the caller then resolves it as an ordinary card). */
+export function acceptQuestCard(s: GameState, cat: Catalog, heroId: HeroId, cardId: string): boolean {
+  const enc = cat.encounters[cardId];
+  const tree: any = enc?.tree;
+  if (!enc || !/^Quest:/i.test(enc.name) || tree?.k !== 'seq') return false;
+  const steps: any[] = tree.steps;
+  const i = steps.findIndex((st) => st.k === 'op' && st.atom?.op === 'explore');
+  if (i < 0) return false;
+  const target = locByName(cat, steps[i].atom.location);
+  const hero = s.heroes.find((h) => h.id === heroId);
+  if (!target || !hero) return false;
+  const setup = steps.slice(0, i);
+  if (setup.length) stepResolveTree(s, cat, { k: 'seq', steps: setup } as any, {
+    sourceKind: 'encounter', cardId, source: `quest ${enc.name}`, heroId, actor: 'hero' });
+  (hero.questCards ||= []).push({ cardId, name: enc.name, target, reward: { k: 'seq', steps: steps.slice(i + 1) } as any });
+  ((s.map.questAt ||= {})[target] ||= []).push(heroId);
+  log(s, 'hero-quest', heroId, `takes ${enc.name}: explore ${cat.locations[target]?.name ?? target} to claim the reward`);
+  return true;
+}
+
+function completeQuestCards(s: GameState, cat: Catalog, hero: HeroState, loc: LocationId): void {
+  const done = (hero.questCards ?? []).filter((c) => c.target === loc);
+  if (!done.length) return;
+  hero.questCards = hero.questCards!.filter((c) => c.target !== loc);
+  const qa = s.map.questAt;
+  for (const c of done) {
+    if (qa?.[loc]) {
+      const k = qa[loc].indexOf(hero.id);
+      if (k >= 0) qa[loc].splice(k, 1);
+      if (!qa[loc].length) delete qa[loc];
+    }
+    log(s, 'hero-quest', hero.id, `completed ${c.name}`);
+    stepResolveTree(s, cat, c.reward, {
+      sourceKind: 'encounter', cardId: c.cardId, source: `quest ${c.name}`, heroId: hero.id, actor: 'hero' });
+  }
+}
+
 export function tryCompleteQuestsOnExplore(s: GameState, cat: Catalog, heroId: HeroId, loc: LocationId): void {
   const hero = s.heroes.find((h) => h.id === heroId);
   if (!hero) return;
+  completeQuestCards(s, cat, hero, loc);
   for (const quest of [pendingStarting(cat, hero), pendingAdvanced(cat, hero)]) {
     if (!quest) continue;
     const spec = parseTask(cat, quest.task);

@@ -4,6 +4,8 @@
 import type { Catalog, GameState } from '../engine/types';
 import type { Action } from '../engine/actions';
 import { applyAction } from '../engine/actions';
+import { engageableMonsters } from '../engine/phases';
+import { HIDDEN } from './redact';
 import {
   claimSeat as claimSeatShared,
   dropPlayer as dropPlayerShared,
@@ -18,6 +20,13 @@ export function applyRemoteAction(
   game: GameState, roster: Roster | null, cat: Catalog, playerId: string, action: Action,
 ): GameState {
   if (roster && !mayDispatch(roster, playerId, false, game, action)) return game;
+  // Face-down monster tokens reach clients as '?': the hero engages "a token", the
+  // host resolves which one (the first engageable foe).
+  if (action.t === 'engage' && action.monsterId === HIDDEN) {
+    const first = engageableMonsters(game, action.heroId)[0];
+    if (!first) return game;
+    action = { ...action, monsterId: first };
+  }
   return applyAction(game, cat, action);
 }
 

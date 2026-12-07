@@ -410,6 +410,9 @@ export interface HeroState {
     /** Defeat-quest hooks: at `location`, exploring combats `monster` instead of
      *  drawing an Encounter, and defeating it completes `questId`. */
     combats?: { location: LocationId; monster: MonsterId; questId: string }[] };
+  /** Encounter "Quest" cards displayed in the hero's play area: exploring
+   *  `target` pays `reward` (an effect tree) and removes the card. */
+  questCards?: { cardId: string; name: string; target: LocationId; reward: EffTree }[];
   /** Dark Path may be chosen at most once per hero turn (manual, Explore). */
   darkPathUsedThisTurn?: boolean;
   /** True once the hero has performed his (optional) Rest step this turn. The

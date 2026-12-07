@@ -339,6 +339,33 @@ export function heroTradeItem(state: GameState, cat: Catalog, fromId: HeroId, to
   return s;
 }
 
+/** Hand an Encounter Quest card to another hero at the active hero's location
+ *  (rulebook p.24; Starting/Advanced Quests cannot be traded). The quest marker
+ *  follows the card. */
+export function heroTradeQuest(state: GameState, cat: Catalog, fromId: HeroId, toId: HeroId, cardId: string): GameState {
+  const s = clone(state);
+  if (s.phase !== 'HeroActions') throw new Error(`Not HeroActions phase (${s.phase})`);
+  const active = s.heroes[s.activeHeroIndex];
+  const from = heroAt(s, fromId);
+  const to = heroAt(s, toId);
+  if (from.location !== active.location || to.location !== active.location) {
+    throw new Error("Heroes must be at the active hero's location to trade");
+  }
+  if (corruptionBlocksSocial(cat, from)) throw new Error('Isolated: this hero may not trade with heroes');
+  const idx = (from.questCards ?? []).findIndex((c) => c.cardId === cardId);
+  if (idx < 0) throw new Error(`${fromId} has no such quest`);
+  const [card] = from.questCards!.splice(idx, 1);
+  (to.questCards ||= []).push(card);
+  const qa = s.map.questAt;
+  if (qa?.[card.target]) {
+    const k = qa[card.target].indexOf(fromId);
+    if (k >= 0) qa[card.target].splice(k, 1);
+    qa[card.target].push(toId);
+  }
+  log(s, 'hero-trade', fromId, `gave quest ${card.name} to ${toId}`);
+  return s;
+}
+
 /** Cleanse: at a haven, pay favor to discard one Corruption card. */
 export function heroCleanseCorruption(state: GameState, cat: Catalog, heroId: HeroId): GameState {
   const s = clone(state);
