@@ -273,12 +273,12 @@ export default function App() {
     }
   }, [state, seed]);
 
-  const start = useCallback((heroIds?: HeroId[], humanSide: Side = 'Hero') => {
+  const start = useCallback((heroIds?: HeroId[], humanSide: Side = 'Hero', startingPlotId?: string) => {
     if (!catalog) return;
     const fresh = Math.floor(Math.random() * 1e9);
     setSeed(fresh);
     heroRng.current = mulberry32(fresh ^ 0x9e3779b9);
-    const s = newGame(catalog, fresh, heroIds, humanSide, humanSide === 'Sauron');
+    const s = newGame(catalog, fresh, heroIds, humanSide, humanSide === 'Sauron', startingPlotId);
     s.interactiveFinale = true;
     setState(s);
     setSetup(false);
@@ -382,7 +382,7 @@ export default function App() {
     return <JoinScreen net={net} onJoin={joinGame} onCancel={() => { leaveNet(); setJoining(false); }} />;
   }
   if (setup) {
-    return <NewGameSetup cat={catalog} onStart={(ids, side) => start(ids, side)} onCancel={() => { setPendingHost(false); setSetup(false); }} />;
+    return <NewGameSetup cat={catalog} onStart={(ids, side, plot) => start(ids, side, plot)} onCancel={() => { setPendingHost(false); setSetup(false); }} />;
   }
   if (!state) {
     return (
