@@ -526,7 +526,7 @@ export interface MapState {
   heroesAt: Record<LocationId, HeroId[]>;
   monstersAt: Record<LocationId, MonsterId[]>;
   /** Locations whose facedown monster tokens have been REVEALED to the human
-   *  hero player (by combat, Argalad's Survivalist, or an "examine tokens"
+   *  hero player (by combat, Argalad's Scout, or an "examine tokens"
    *  encounter). The Board shows the monster face here instead of the token
    *  back. Sauron always sees every token; heroes only these. */
   revealedMonstersAt?: LocationId[];

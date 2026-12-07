@@ -228,7 +228,7 @@ export default function HeroPanel({ state, cat, active, engageable, canExplore, 
           ))}
           <button onClick={econ.onDarkPath} disabled={noAct || !econ.canDarkPath} title="+1 favor, +1 corruption (≤3 corruption, once/turn)">Dark path</button>
           {econ.canSurvey && (
-            <button onClick={econ.onSurvey} title="Survivalist: look at the monster tokens in an adjacent location (once/turn, free)">🔍 Survivalist</button>
+            <button onClick={econ.onSurvey} title="Scout: look at the monster tokens in an adjacent location (once/turn, free)">🔍 Scout</button>
           )}
           {econ.canQuest && <button onClick={econ.onQuest} disabled={noAct}>Complete quest</button>}
           {econ.plotHere && (
