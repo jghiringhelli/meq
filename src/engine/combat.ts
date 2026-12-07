@@ -424,10 +424,24 @@ function runBout(s: GameState, cat: Catalog): GameState {
     const extra = lost ? cat.combatCards[lost]?.attack ?? 0 : 0;
     if (extra > 0) { pc.defender.life -= extra; dmgToDefender += extra; }
   }
-  // Hamstring: on dealing damage, bury the top of the opponent's deck under his stack.
-  if (aCard?.effectKey === 'hamstring' && !out.attacker.canceled && dmgToDefender >= 1 && pc.defender.deck.length) {
-    pc.defender.discard.push(pc.defender.deck.shift()!);
-  }
+  // Hamstring: on dealing damage, the top card of the opponent's deck goes to the
+  // bottom of his combat stack — it counts as played, so its strength cost is
+  // spent now (he may become exhausted or have less strength left later).
+  const hamstring = (user: Combatant, foe: Combatant, side: 'attacker' | 'defender', dealt: number, canceled: boolean) => {
+    if (canceled || dealt < 1 || !foe.deck.length) return;
+    const cid = foe.deck.shift()!;
+    foe.discard.push(cid);
+    const card = cat.combatCards[cid];
+    if (card) {
+      foe.strengthSpent += foe.kind === 'monster' ? monsterCardCost(foe.refId, card, true) : card.strengthCost;
+      if (foe.strengthSpent > foe.strength) foe.exhausted = true;
+    }
+    (pc.stack ??= { attacker: [], defender: [] })[side].unshift(cid);
+    syncLife(foe);
+    log(s, 'combat', user.refId, `Hamstring: ${foe.name}'s top card moves to the bottom of his stack (strength ${foe.strengthSpent}/${foe.strength})`);
+  };
+  if (aCard?.effectKey === 'hamstring') hamstring(pc.attacker, pc.defender, 'defender', dmgToDefender, out.attacker.canceled);
+  if (dCard?.effectKey === 'hamstring') hamstring(pc.defender, pc.attacker, 'attacker', dmgToAttacker, out.defender.canceled);
   // Shrewd Planning: return one card already played into your stack to your hand.
   if (aCard?.effectKey === 'shrewd_planning' && !out.attacker.canceled && stk.attacker.length) {
     const back = stk.attacker.pop()!;

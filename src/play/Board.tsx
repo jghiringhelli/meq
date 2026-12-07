@@ -164,7 +164,7 @@ export default function Board({ state, cat, moveTargets, onMove, moveHints, cons
     for (const id of state.map.monstersAt[lid] ?? []) monCount[id] = (monCount[id] ?? 0) + 1;
     // Monster tokens are placed facedown: heroes see only the square region-pair
     // token back, never which monster it is — UNLESS revealed (combat, Argalad's
-    // Survivalist, or an "examine tokens" effect). Sauron always sees every face.
+    // Scout, or an "examine tokens" effect). Sauron always sees every face.
     const regionFill = REGION_COLOR[cat.locations[lid]?.regionColor] ?? '#6a4a2a';
     const revealed = (sauronView ?? state.humanSide === 'Sauron') || (state.map.revealedMonstersAt ?? []).includes(lid);
     for (const [id, c] of Object.entries(monCount)) {
@@ -174,7 +174,7 @@ export default function Board({ state, cat, moveTargets, onMove, moveHints, cons
         init: revealed ? (mon?.name ?? '?')[0] : '', facedown: !revealed,
         tip: revealed && mon
           ? `${mon.name}${c > 1 ? ` ×${c}` : ''}\nFortitude ${mon.fortitude} · Strength ${mon.strength} · Wisdom ${mon.wisdom}\n${mon.ability}`
-          : 'Facedown monster token — hidden until combat or a reveal effect (Argalad’s Survivalist).',
+          : 'Facedown monster token — hidden until combat or a reveal effect (Argalad’s Scout).',
         inspect: revealed && mon ? { title: mon.name, img: monsterArt(id),
           subtitle: `Monster · Fort ${mon.fortitude} · Str ${mon.strength} · Wis ${mon.wisdom}`,
           text: mon.ability } : undefined });
@@ -188,7 +188,7 @@ export default function Board({ state, cat, moveTargets, onMove, moveHints, cons
         init: '', facedown: true,
         tip: revealed
           ? 'False rumor — a blank token placed as a bluff (no monster). It is discarded if flipped in combat.'
-          : 'Facedown monster token — hidden until combat or a reveal effect (Argalad’s Survivalist).' });
+          : 'Facedown monster token — hidden until combat or a reveal effect (Argalad’s Scout).' });
     }
     for (const cid of state.map.charactersAt?.[lid] ?? []) {
       const canConsult = !!onConsult && (consultable ?? []).includes(cid) && !consultDisabled;

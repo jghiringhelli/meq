@@ -391,7 +391,7 @@ export function placeFavorToken(state: GameState, loc: LocationId, n: number): v
 }
 
 /** Adjacent locations with unrevealed monster tokens — the legal targets of
- *  Argalad's Survivalist ability. */
+ *  Argalad's Scout ability. */
 function surveyTargets(state: GameState, cat: Catalog, from: LocationId): LocationId[] {
   const revealed = new Set(state.map.revealedMonstersAt ?? []);
   return adjacentLocations(cat, from).filter(
@@ -399,7 +399,7 @@ function surveyTargets(state: GameState, cat: Catalog, from: LocationId): Locati
       && !revealed.has(loc));
 }
 
-/** UI predicate: can the active hero use Argalad's Survivalist right now? */
+/** UI predicate: can the active hero use Argalad's Scout right now? */
 export function canSurvey(state: GameState, cat: Catalog, heroId: HeroId): boolean {
   if (state.phase !== 'HeroActions' || state.pendingChoice || state.pendingCombat) return false;
   const hero = state.heroes[state.activeHeroIndex];
@@ -407,25 +407,25 @@ export function canSurvey(state: GameState, cat: Catalog, heroId: HeroId): boole
   return surveyTargets(state, cat, hero.location).length > 0;
 }
 
-/** Argalad's "Survivalist": once per turn, look at the faces of all monster
+/** Argalad's "Scout": once per turn, look at the faces of all monster
  *  tokens in an adjacent location. Free (costs no action). If several adjacent
  *  locations hold tokens the player picks one via a pending choice. */
 export function heroSurvey(state: GameState, cat: Catalog, heroId: HeroId): GameState {
   const s = clone(state);
   const hero = s.heroes[s.activeHeroIndex];
   if (hero.id !== heroId || heroId !== 'argalad') throw new Error('Not Argalad');
-  if (hero.abilityUsedThisTurn) throw new Error('Survivalist already used this turn');
+  if (hero.abilityUsedThisTurn) throw new Error('Scout already used this turn');
   const targets = surveyTargets(s, cat, hero.location);
   if (!targets.length) throw new Error('No adjacent monster tokens to survey');
   hero.abilityUsedThisTurn = true;
   if (targets.length === 1) {
     revealMonsters(s, targets);
-    log(s, 'hero-ability', heroId, `Survivalist: examined the monster tokens in ${cat.locations[targets[0]]?.name ?? targets[0]}`);
+    log(s, 'hero-ability', heroId, `Scout: examined the monster tokens in ${cat.locations[targets[0]]?.name ?? targets[0]}`);
     return s;
   }
   s.pendingChoice = {
     id: 'survey', seat: s.activeHeroIndex, kind: 'survey',
-    prompt: 'Survivalist — look at the monster tokens in an adjacent location:',
+    prompt: 'Scout — look at the monster tokens in an adjacent location:',
     options: targets.map((loc) => ({
       id: `survey:${loc}`,
       label: `${cat.locations[loc]?.name ?? loc} (${(s.map.monstersAt[loc]?.length ?? 0) + (s.map.rumorsAt?.[loc] ?? 0)})`,
@@ -434,11 +434,11 @@ export function heroSurvey(state: GameState, cat: Catalog, heroId: HeroId): Game
   return s;
 }
 
-/** Apply a resolved Survivalist pending choice (reveal the chosen location). */
+/** Apply a resolved Scout pending choice (reveal the chosen location). */
 export function resolveSurveyChoice(s: GameState, cat: Catalog, optionId: string): void {
   const loc = optionId.slice('survey:'.length);
   revealMonsters(s, [loc]);
-  log(s, 'hero-ability', 'argalad', `Survivalist: examined the monster tokens in ${cat.locations[loc]?.name ?? loc}`);
+  log(s, 'hero-ability', 'argalad', `Scout: examined the monster tokens in ${cat.locations[loc]?.name ?? loc}`);
 }
 
 

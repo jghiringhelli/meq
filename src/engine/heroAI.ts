@@ -249,7 +249,7 @@ function nodePenalty(s: GameState, cat: Catalog, loc: LocationId, hero: HeroStat
   if (isPerilous(s, cat, loc, heroWisdom(cat, hero))) p += PERIL_W;
   // A real monster is a genuine obstacle. An unrevealed blank ("false rumor") is
   // indistinguishable from a monster to a hero, so it deters routing just the same
-  // (the bluff) — but a blank the hero has SEEN (Argalad's Survivalist or a reveal
+  // (the bluff) — but a blank the hero has SEEN (Argalad's Scout or a reveal
   // card) is known to be empty and no longer deters him.
   const mons = s.map.monstersAt[loc] ?? [];
   const realMon = mons.length > 0;
@@ -1119,7 +1119,7 @@ export const missionAware: HeroStrategy = {
     const kind = cat.heroMissions[s.secretHeroMission ?? cat.scenario.heroMission]?.condition?.kind ?? '';
     const hero = s.heroes.find((h) => h.id === heroId)!;
     const inHaven = canUseHaven(s, cat, hero);
-    // Argalad's Survivalist (free, once/turn): scout the face-down tokens in an
+    // Argalad's Scout (free, once/turn): scout the face-down tokens in an
     // adjacent location to tell a real monster from a false rumor. Knowing a token
     // is blank lets him route THROUGH the bluff instead of around it. Always worth
     // it when adjacent tokens are unrevealed — it costs no action.
