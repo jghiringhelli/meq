@@ -224,7 +224,7 @@ export default function App() {
     // Pause the AI hero driver ONLY for the decisions a human Sauron must make;
     // every other pending (hero choices, combat, encounters) is resolved inside
     // advanceHeroSide, so it must be allowed to run to reach/resume them.
-    if (state.pendingCombatOrPeril || state.pendingShadowReaction || state.pendingTree) return;
+    if (state.pendingCombatOrPeril || state.pendingPerilPick || state.pendingShadowReaction || state.pendingTree) return;
     // The interactive Setup influence placement precedes turn 1 entirely —
     // don't let the hero AI race ahead while a human Sauron is still laying
     // out the starting board.
@@ -479,7 +479,7 @@ export default function App() {
   const cat = catalog;
   const activeHero = state.heroes[state.activeHeroIndex];
   const inHeroActions = state.phase === 'HeroActions' && !state.pendingCombat &&
-    !state.pendingChoice && !state.pendingReveal && !state.pendingTree;
+    !state.pendingChoice && !state.pendingReveal && !state.pendingTree && !state.pendingPerilPick;
 
   const seesHeroMission = viewerSide === 'Hero' || viewerSide === 'both';
   // Do I actually control Sauron on THIS browser? Solo/off falls back to the
@@ -715,7 +715,7 @@ export default function App() {
   // dark side's AI step, glowing when nothing is left and warning otherwise.
   const travelModalOpen = !!(travelTo && inHeroActions && !ambush);
   const anyPending = !!(state.sauronCombatInfluence || state.pendingCombat || state.pendingChoice || state.pendingEncounter
-    || state.pendingReveal || state.pendingTree || state.pendingCombatOrPeril || state.pendingShadowReaction
+    || state.pendingReveal || state.pendingTree || state.pendingCombatOrPeril || state.pendingPerilPick || state.pendingShadowReaction
     || state.lastCombatSummary || travelModalOpen || state.setupInfluencePending || state.setupHandPending);
   const smartMode: 'endTurn' | 'advance' | null =
     state.winner || anyPending || iControlSauron ? null
@@ -947,6 +947,17 @@ export default function App() {
           <span>Combat or Peril at <b>{cat.locations[state.pendingCombatOrPeril.loc]?.name ?? state.pendingCombatOrPeril.loc}</b> — Sauron chooses:</span>
           <button onClick={() => doCombatOrPeril('combat')}>Force combat</button>
           <button onClick={() => doCombatOrPeril('peril')}>Draw Peril</button>
+        </div>
+      )}
+
+      {state.pendingPerilPick && iControlSauron && (
+        <div className="banner combat-or-peril">
+          <span>Peril at <b>{cat.locations[state.pendingPerilPick.loc]?.name ?? state.pendingPerilPick.loc}</b> — resolve which drawn Peril?</span>
+          {state.pendingPerilPick.applicable.map((id) => (
+            <button key={id} title={cat.perils[id]?.effect} onClick={() => dispatch({ t: 'choosePeril', cardId: id })}>
+              {cat.perils[id]?.name ?? id}
+            </button>
+          ))}
         </div>
       )}
 

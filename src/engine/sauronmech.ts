@@ -32,8 +32,31 @@ export function maybeDrawPeril(s: GameState, cat: Catalog, heroId: HeroId, loc: 
   const drawn = drawPerils(s, cat, 3 + corruptionPerilBonus(cat, s.heroes.find((h) => h.id === heroId)!));
   if (!drawn.length) return;
   const applicable = drawn.filter((id) => perilAffects(cat, id, loc));
-  const chosen = pickWorstPeril(cat, applicable);
   (s.sauron.perilDiscard ||= []).push(...drawn);
+  // A human Sauron picks which applicable Peril to resolve; the automa takes the harshest.
+  if (!sauronAuto(s) && applicable.length > 1) {
+    s.pendingPerilPick = { heroId, loc, drawn, applicable };
+    return;
+  }
+  applyPeril(s, cat, heroId, loc, drawn, applicable, pickWorstPeril(cat, applicable));
+}
+
+/** Resolve a human Sauron's choice among the applicable Perils. */
+export function choosePeril(state: GameState, cat: Catalog, cardId: CardId): GameState {
+  const s = structuredClone(state);
+  const p = s.pendingPerilPick;
+  if (!p || !p.applicable.includes(cardId)) throw new Error('No such Peril to choose');
+  s.pendingPerilPick = null;
+  applyPeril(s, cat, p.heroId, p.loc, p.drawn, p.applicable, cardId);
+  if (s.pendingTree) {
+    if (p.resumeEnterWindow) s.pendingTree.resumeEnterWindow = p.resumeEnterWindow;
+  } else if (p.resumeEnterWindow && cat.locations[p.loc]?.kind !== 'haven' && !s.pendingCombatOrPeril) {
+    raiseShadowReaction(s, cat, 'enter-nonhaven', { heroId: p.heroId });
+  }
+  return s;
+}
+
+function applyPeril(s: GameState, cat: Catalog, heroId: HeroId, loc: string, drawn: CardId[], applicable: CardId[], chosen: CardId | null): void {
   if (!chosen) {
     log(s, 'peril-draw', heroId, `Peril at ${cat.locations[loc]?.name ?? loc}: drew ${drawn.length}, none apply`);
     s.pendingReveal = {
