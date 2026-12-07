@@ -28,7 +28,7 @@ function pick(state: GameState, ids: string[]): string {
 /** Pick the seat heroes (default: first `seats` from the catalog roster order). */
 export function newGame(
   cat: Catalog, seed: number, heroIds?: HeroId[], humanSide: 'Hero' | 'Sauron' = 'Hero',
-  interactiveSetup = false,
+  interactiveSetup = false, startingPlotId?: string,
 ): GameState {
   const roster = heroIds && heroIds.length ? heroIds : Object.keys(cat.heroes).slice(0, 2);
 
@@ -111,7 +111,7 @@ export function newGame(
   // monster tokens are placed at setup — per the rulebook, monsters only enter
   // via Sauron's Command actions onto influenced locations.
   placeStartingMinions(state, cat);
-  const startingPlot = seedStartingPlot(state, cat, interactiveSetup);
+  const startingPlot = seedStartingPlot(state, cat, interactiveSetup, startingPlotId);
   seedSauronHands(state, cat, startingPlot?.effect ?? '', interactiveSetup);
 
   log(state, 'setup', 'system',
@@ -174,10 +174,11 @@ function placeStartingMinions(state: GameState, cat: Catalog): void {
 /** Place Sauron's starting plot (the setup difference tied to his mission). The
  *  Sauron player picks one of the three; the automa picks deterministically. Its
  *  colored story marker starts at the START space and advances each Story Step. */
-function seedStartingPlot(state: GameState, cat: Catalog, interactiveSetup: boolean) {
+function seedStartingPlot(state: GameState, cat: Catalog, interactiveSetup: boolean, startingPlotId?: string) {
   const starting = cat.plots.filter((p) => p.starting);
   if (!starting.length) return undefined;
-  const chosen = starting[Math.abs(state.rngCursor) % starting.length];
+  const picked = startingPlotId ? starting.find((p) => p.id === startingPlotId) : undefined;
+  const chosen = picked ?? starting[Math.abs(state.rngCursor) % starting.length];
   state.rngCursor = (state.rngCursor * 1103515245 + 12345) | 0;
   const marker = (chosen.marker ?? 'red');
   const advance = chosen.advance ?? 1;

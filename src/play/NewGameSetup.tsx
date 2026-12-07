@@ -16,7 +16,7 @@ type Side = 'Hero' | 'Sauron';
 
 interface Props {
   cat: Catalog;
-  onStart: (heroIds: HeroId[], side: Side) => void;
+  onStart: (heroIds: HeroId[], side: Side, startingPlotId?: string) => void;
   onCancel: () => void;
 }
 
@@ -72,6 +72,8 @@ export default function NewGameSetup({ cat, onStart, onCancel }: Props) {
   const [side, setSide] = useState<Side>('Hero');
   const [selected, setSelected] = useState<HeroId[]>(() => roster.slice(0, 2));
   const [randomCount, setRandomCount] = useState(2);
+  const startingPlots = cat.plots.filter((p) => p.starting);
+  const [plotId, setPlotId] = useState<string>(startingPlots[0]?.id ?? '');
   const inspect = useInspect();
 
   const randomize = () => setSelected(pickRandom(roster, randomCount));
@@ -138,6 +140,15 @@ export default function NewGameSetup({ cat, onStart, onCancel }: Props) {
               oppose you.
             </p>
           )}
+          {side === 'Sauron' && startingPlots.length > 1 && (
+            <label className="setup-note">
+              Starting Plot:{' '}
+              <select value={plotId} onChange={(e) => setPlotId(e.target.value)}>
+                {startingPlots.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+              <br /><small>{startingPlots.find((p) => p.id === plotId)?.effect}</small>
+            </label>
+          )}
         </section>
 
         <section className="setup-block">
@@ -190,7 +201,7 @@ export default function NewGameSetup({ cat, onStart, onCancel }: Props) {
         <div className="setup-actions">
           <button className="ghost" onClick={onCancel}>Back</button>
           <button className="primary" disabled={!canStart}
-            onClick={() => onStart(selected, side)}>
+            onClick={() => onStart(selected, side, side === 'Sauron' ? plotId : undefined)}>
             {side === 'Sauron' ? 'Command Sauron' : 'Begin quest'}
           </button>
         </div>
