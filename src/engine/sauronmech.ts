@@ -328,6 +328,29 @@ export function applyPlotCard(s: GameState, cat: Catalog, p: Plot, paidCost: num
     });
     if (s.sauron.activePlots.length < before) log?.(`  ${p.name} discards the rival Gollum plots`);
   }
+
+  // Smeagol Escapes: retrieve one Gollum plot from the deck or discard pile.
+  if (p.id === 'smeagol-escapes') {
+    const pool = [...(s.sauron.plotDiscard ?? []), ...(s.sauron.plotDeck ?? [])]
+      .filter((id) => id !== p.id && cat.plots.find((x) => x.id === id)?.gollum);
+    pool.sort((a, b) => (cat.plots.find((x) => x.id === b)?.advance ?? 0) - (cat.plots.find((x) => x.id === a)?.advance ?? 0));
+    const pick = pool[0];
+    if (pick) {
+      for (const k of ['plotDiscard', 'plotDeck'] as const) {
+        const arr = s.sauron[k];
+        const i = arr?.indexOf(pick) ?? -1;
+        if (arr && i >= 0) { arr.splice(i, 1); break; }
+      }
+      (s.sauron.plotHand ??= []).push(pick);
+      log?.(`  ${p.name} retrieves ${cat.plots.find((x) => x.id === pick)?.name} into Sauron's hand`);
+    }
+  }
+
+  // Urgent Summons: characters on its location return to the Favor and Character pool.
+  if (p.id === 'urgent-summons' && location && s.map.charactersAt?.[location as string]) {
+    delete s.map.charactersAt[location as string];
+    log?.(`  ${p.name} returns the characters at ${location} to the pool`);
+  }
 }
 
 /** Rate a Plot: its marker advance is the payoff; cost is a mild drag. */
