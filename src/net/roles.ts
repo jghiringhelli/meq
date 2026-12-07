@@ -63,6 +63,8 @@ export function actionRole(state: GameState, action: Action): RoleId | 'flow' {
     case 'tradeQuest':
     case 'survey':
       return action.heroId;
+    case 'chooseChampion':
+      return 'flow';
     case 'combatOrPeril':
     case 'choosePeril':
       return SAURON_ROLE;

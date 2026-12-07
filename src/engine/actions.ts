@@ -9,6 +9,7 @@ import type { Catalog, GameState, HeroId, MonsterId, MinionId, LocationId, CardI
 import type { EyeTrack } from './sauronmech';
 import { sauronCombatPlaceInfluence } from './combat';
 import { choosePeril } from './sauronmech';
+import { chooseFinaleChampion } from './phases';
 import {
   advance, heroMove, heroRest, heroEngage, endHeroActions, resolveChoice,
   heroExplore, resolveEncounter, chooseEncounter, revealEncounter, dismissReveal,
@@ -47,6 +48,7 @@ export type Action =
   | { t: 'survey'; heroId: HeroId }
   | { t: 'combatOrPeril'; choice: 'combat' | 'peril' }
   | { t: 'choosePeril'; cardId: string }
+  | { t: 'chooseChampion'; heroId: HeroId }
   | { t: 'shadowReaction'; cardId: CardId | null }
   | { t: 'treeDecision'; optionIndex: number }
   | { t: 'sauronStoryStep' }
@@ -88,6 +90,9 @@ export function applyAction(state: GameState, cat: Catalog, action: Action): Gam
   if (state.pendingTree && action.t !== 'treeDecision') {
     throw new Error(`A pending decision ("${state.pendingTree.prompt}") must be resolved first`);
   }
+  if (state.pendingFinaleChampion && action.t !== 'chooseChampion') {
+    throw new Error('The heroes must choose their champion first');
+  }
   if (state.pendingPerilPick && action.t !== 'choosePeril') {
     throw new Error('Sauron must choose which Peril resolves first');
   }
@@ -119,6 +124,7 @@ export function applyAction(state: GameState, cat: Catalog, action: Action): Gam
     case 'survey': return heroSurvey(state, cat, action.heroId);
     case 'combatOrPeril': return resolveCombatOrPeril(state, cat, action.choice);
     case 'choosePeril': return choosePeril(state, cat, action.cardId);
+    case 'chooseChampion': return chooseFinaleChampion(state, cat, action.heroId);
     case 'shadowReaction': return resolveShadowReaction(state, cat, action.cardId);
     case 'treeDecision': return resolveTreeDecision(state, cat, action.optionIndex);
     case 'sauronStoryStep': return sauronStoryStep(state, cat);
