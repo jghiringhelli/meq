@@ -128,8 +128,11 @@ export function heroMove(state: GameState, cat: Catalog, heroId: HeroId, to: Loc
   // Combat-or-Peril decision here (that resolves first, and the only enter
   // window card merely makes the spot perilous, which is moot in that case).
   if (cat.locations[to]?.kind !== 'haven') {
+    if (s.pendingPerilPick) {
+      s.pendingPerilPick.resumeEnterWindow = { heroId, loc: to };
+      return s;
+    }
     if (s.pendingTree) {
-      // A Peril just paused for the human hero's decision — defer this window
       // until that decision completes (resolveTreeDecision runs it).
       s.pendingTree.resumeEnterWindow = { heroId, loc: to };
       return s;

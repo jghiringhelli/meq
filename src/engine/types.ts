@@ -240,6 +240,8 @@ export type Atom =
   | { op: 'forcePeril' }                           // treat the hero's location as perilous now
   | { op: 'redistributeCorruption' }              // give a hero 1 Corruption card
   | { op: 'plotPeekReorder' }                      // saruman's-lies: peek top plot, keep on top or bury it
+  | { op: 'plotBuryTop' }                          // chosen branch of plotPeekReorder
+  | { op: 'plotFromDiscardId'; id: string }        // chosen branch of plotFromDiscard
   | { op: 'plotFromDiscard' }                      // lord-of-the-rings: retrieve the best plot from the discard to hand
   | { op: 'plotTutor'; ids: string[] }             // the-ithil-stone: fetch a named plot from deck/discard to hand
   | { op: 'skipAmbush' }                           // hero avoids the pending ambush this turn
@@ -743,6 +745,9 @@ export interface GameState {
    *  when the active hero enters a location that is both perilous and holds a
    *  foe. Resolved via the `combatOrPeril` action. */
   pendingCombatOrPeril?: { heroId: HeroId; loc: LocationId } | null;
+  /** A human Sauron must pick which of several applicable drawn Perils resolves
+   *  (rulebook pp.22–23). Resolved via the `choosePeril` action. */
+  pendingPerilPick?: { heroId: HeroId; loc: LocationId; drawn: CardId[]; applicable: CardId[]; resumeEnterWindow?: { heroId: HeroId; loc: LocationId } } | null;
   /** A human-controlled Sauron's pending reaction Shadow window (rulebook p.20):
    *  one Shadow card per hero turn, offered at four windows. `window` is the
    *  trigger; `options` are the affordable, matching Shadow cards he may play

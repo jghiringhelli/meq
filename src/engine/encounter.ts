@@ -245,6 +245,30 @@ export function planEncounter(
         const d = pickOne('Discard a monster token from which location?', locs.map((l) => cat.locations[l]?.name ?? l));
         return d === null ? 'pending' : [{ op: 'discardMonsterTokenAt', location: locs[d], n: atom.n }];
       }
+      case 'plotPeekReorder': {
+        const deck = s.sauron.plotDeck ?? [];
+        if (deck.length < 2) return null;
+        const avg = deck.reduce((n, id) => n + plotValue(cat, id), 0) / deck.length;
+        const top = cat.plots.find((p) => p.id === deck[0])?.name ?? deck[0];
+        const keep = plotValue(cat, deck[0]) >= avg; // the automa's call is listed first
+        const labels = keep ? [`Keep ${top} on top`, `Put ${top} on the bottom`] : [`Put ${top} on the bottom`, `Keep ${top} on top`];
+        const d = pickOne('Top plot of the deck:', labels);
+        if (d === null) return 'pending';
+        return (d === 0) === keep ? [] : [{ op: 'plotBuryTop' }];
+      }
+      case 'plotFromDiscard': {
+        const disc = [...new Set(s.sauron.plotDiscard ?? [])];
+        if (disc.length <= 1) return null;
+        disc.sort((a, b) => plotValue(cat, b) - plotValue(cat, a));
+        const d = pickOne('Take which Plot from the discard pile?', disc.map((id) => cat.plots.find((p) => p.id === id)?.name ?? id));
+        return d === null ? 'pending' : [{ op: 'plotFromDiscardId', id: disc[d] }];
+      }
+      case 'plotTutor': {
+        const have = atom.ids.filter((id) => s.sauron.plotDeck?.includes(id) || s.sauron.plotDiscard?.includes(id));
+        if (have.length <= 1) return null;
+        const d = pickOne('Search for which Plot?', have.map((id) => cat.plots.find((p) => p.id === id)?.name ?? id));
+        return d === null ? 'pending' : [{ op: 'plotTutor', ids: [have[d]] }];
+      }
       default: return null;
     }
   }
@@ -837,6 +861,20 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
       if (s.map.minionReturnPending?.length)
         s.map.minionReturnPending = s.map.minionReturnPending.filter((id) => id !== pick.id);
       return `${pick.name} healed and redeployed to ${cat.locations[dest]?.name ?? dest}`;
+    }
+    case 'plotBuryTop': {
+      const deck = s.sauron.plotDeck ?? [];
+      if (deck.length < 2) return '';
+      deck.push(deck.shift()!);
+      return 'top plot sent to the bottom';
+    }
+    case 'plotFromDiscardId': {
+      const disc = s.sauron.plotDiscard ?? [];
+      const i = disc.indexOf(atom.id);
+      if (i < 0) return '';
+      disc.splice(i, 1);
+      (s.sauron.plotHand ||= []).push(atom.id);
+      return `retrieved ${cat.plots.find((p) => p.id === atom.id)?.name ?? atom.id} from the discard`;
     }
     case 'plotPeekReorder': {
       // "Look at the top card of the Plot deck and return it to the top or the
