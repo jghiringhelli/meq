@@ -669,6 +669,12 @@ export interface CombatState {
   forceHeroRandom?: boolean;
   /** The hero's already-chosen card, held face-down while a human Sauron picks the foe's card. */
   heroPick?: { card?: CardId };
+  /** Anticipate: the foe's card for this round, already played faceup before the hero chooses. */
+  preDefender?: { card?: CardId };
+  /** A human Sauron is choosing the foe's card BEFORE the hero (Anticipate). */
+  defenderFirst?: boolean;
+  /** Strategize: what each side learned about the opponent's hand (shown in the next choice prompt). */
+  intel?: { attacker?: string; defender?: string };
   /** A human Sauron may draw a combat card for the foe (Uruk-hai Bloodfury). */
   mayDraw?: boolean;
 }

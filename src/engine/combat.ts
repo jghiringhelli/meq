@@ -201,7 +201,19 @@ function queueCombatChoice(s: GameState, cat: Catalog): GameState {
     return defenderTurn(s, cat, cid);
   }
   const seat = s.heroes.find((h) => h.id === pc.attacker.refId)?.seat ?? 0;
-  const budgetNote = `strength left ${pc.attacker.strength - pc.attacker.strengthSpent} of ${pc.attacker.strength}`;
+  // Anticipate: the foe must play his card FIRST, faceup — before the hero chooses.
+  if (pc.carry?.attacker.some((m) => m.oppRevealFirst) && !pc.preDefender) {
+    if (sauronAuto(s) || pc.defender.exhausted || !pc.defender.hand.length) {
+      pc.preDefender = { card: pickDefenderCard(s, cat) ?? undefined };
+    } else {
+      pc.defenderFirst = true;
+      return defenderTurn(s, cat, undefined);
+    }
+  }
+  const faceup = pc.preDefender?.card ? cat.combatCards[pc.preDefender.card] : undefined;
+  const budgetNote = `strength left ${pc.attacker.strength - pc.attacker.strengthSpent} of ${pc.attacker.strength}`
+    + (faceup ? ` · ${pc.defender.name} played ${faceup.name} [${faceup.type}] faceup (Anticipate)` : '')
+    + (pc.intel?.attacker ? ` · ${pc.intel.attacker}` : '');
   const options = pc.attacker.hand.map((cid) => {
     const c = cat.combatCards[cid];
     return { id: cid, label: `${c.name} [${c.type}] atk ${c.attack} / def ${c.defense} · cost ${c.strengthCost}` };
@@ -275,6 +287,11 @@ export function sauronCombatPlaceInfluence(state: GameState, cat: Catalog, loc: 
  *  chooses from the foe's drawn hand (or declares exhaustion), exactly like a hero. */
 function defenderTurn(s: GameState, cat: Catalog, aCard: CardId | undefined): GameState {
   const pc = s.pendingCombat!;
+  if (pc.preDefender) {
+    pc.reveal = { attacker: aCard, defender: pc.preDefender.card };
+    pc.preDefender = undefined;
+    return runBout(s, cat);
+  }
   if (sauronAuto(s) || pc.defender.exhausted || !pc.defender.hand.length) {
     pc.reveal = { attacker: aCard, defender: pickDefenderCard(s, cat) ?? undefined };
     return runBout(s, cat);
@@ -290,9 +307,12 @@ function defenderTurn(s: GameState, cat: Catalog, aCard: CardId | undefined): Ga
     return { id: cid, label: `${raw.name} [${raw.type}] atk ${c.attack} / def ${c.defense} · cost ${cost}` };
   });
   options.push({ id: EXHAUST_OPT, label: 'Declare exhaustion (stop fighting)' });
+  const heroFaceup = pc.carry?.defender.some((m) => m.oppRevealFirst) && aCard ? cat.combatCards[aCard] : undefined;
   return requestChoice(s, {
     id: `combat-def-${pc.round}`, seat: 'sauron', kind: 'combat-defender',
-    prompt: `Combat round ${pc.round} — choose ${pc.defender.name}'s card vs ${pc.attacker.name} (str ${pc.defender.strengthSpent}/${pc.defender.strength}) or declare exhaustion`,
+    prompt: `Combat round ${pc.round} — choose ${pc.defender.name}'s card vs ${pc.attacker.name} (str ${pc.defender.strengthSpent}/${pc.defender.strength}) or declare exhaustion`
+      + (heroFaceup ? ` · hero played ${heroFaceup.name} [${heroFaceup.type}] faceup (Anticipate)` : '')
+      + (pc.intel?.defender ? ` · ${pc.intel.defender}` : ''),
     options,
   });
 }
@@ -309,6 +329,11 @@ export function resolveDefenderChoice(state: GameState, cat: Catalog, choice: Ca
     log(s, 'combat', 'Sauron', `${pc.defender.name} declares exhaustion`);
   } else {
     dCard = choice;
+  }
+  if (pc.defenderFirst) {
+    pc.defenderFirst = false;
+    pc.preDefender = { card: dCard };
+    return queueCombatChoice(s, cat);
   }
   pc.reveal = { attacker: aCard, defender: dCard };
   return runBout(s, cat);
@@ -414,13 +439,13 @@ function runBout(s: GameState, cat: Catalog): GameState {
   if (out.attacker.draw) drawCombat(s, pc.attacker, out.attacker.draw);
   if (out.defender.draw) drawCombat(s, pc.defender, out.defender.draw);
   // forced random discards
-  for (let i = 0; i < out.attacker.oppDiscardRandom; i++) discardRandom(s, pc.defender);
-  for (let i = 0; i < out.defender.oppDiscardRandom; i++) discardRandom(s, pc.attacker);
+  for (let i = 0; i < out.attacker.oppDiscardRandom; i++) discardRandom(s, pc.defender, dCid);
+  for (let i = 0; i < out.defender.oppDiscardRandom; i++) discardRandom(s, pc.attacker, aCid);
 
   // --- training-skill side effects resolved with combat-zone context ---
   // Wear Down: opponent discards a random card; deal damage equal to its attack.
   if (aCard?.effectKey === 'wear_down' && !out.attacker.canceled) {
-    const lost = discardRandomReturn(s, pc.defender);
+    const lost = discardRandomReturn(s, pc.defender, dCid);
     const extra = lost ? cat.combatCards[lost]?.attack ?? 0 : 0;
     if (extra > 0) { pc.defender.life -= extra; dmgToDefender += extra; }
   }
@@ -517,16 +542,18 @@ function runBout(s: GameState, cat: Catalog): GameState {
 }
 
 
-function discardRandom(s: GameState, c: Combatant): void {
-  if (!c.hand.length) return;
-  const i = nextInt(s, c.hand.length);
-  c.discard.push(c.hand.splice(i, 1)[0]);
+function discardRandom(s: GameState, c: Combatant, revealed?: CardId): void {
+  discardRandomReturn(s, c, revealed);
 }
 
-/** Discard a random card from `c`'s hand and return its id (or null if none). */
-function discardRandomReturn(s: GameState, c: Combatant): CardId | null {
-  if (!c.hand.length) return null;
-  const i = nextInt(s, c.hand.length);
+/** Discard a random card from `c`'s hand and return its id (or null if none).
+ *  The card `c` has already revealed this round is in play, not in hand. */
+function discardRandomReturn(s: GameState, c: Combatant, revealed?: CardId): CardId | null {
+  const idx = c.hand.map((_, i) => i);
+  const skip = revealed ? c.hand.indexOf(revealed) : -1;
+  const pool = idx.filter((i) => i !== skip);
+  if (!pool.length) return null;
+  const i = pool[nextInt(s, pool.length)];
   const id = c.hand.splice(i, 1)[0];
   c.discard.push(id);
   return id;
