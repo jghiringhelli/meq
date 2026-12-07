@@ -134,7 +134,7 @@ export default function SauronPanel({ state, cat, dispatch, moveFigureSel, onSel
           </select>
         </div>
         {s.sauron.shadowHand.length === 0 && <span className="muted"> none</span>}
-        <div className="card-tiles">{sortedShadow.map((id) => shadowTile(id))}</div>
+        <div className="card-tiles" style={{ maxHeight: 320, overflowY: 'auto' }}>{sortedShadow.map((id) => shadowTile(id))}</div>
       </div>
       <div className="hand-section hand-section--plot">
         <div className="hand-section-head">
@@ -147,7 +147,7 @@ export default function SauronPanel({ state, cat, dispatch, moveFigureSel, onSel
           </select>
         </div>
         {(s.sauron.plotHand ?? []).length === 0 && <span className="muted"> none</span>}
-        <div className="card-tiles">{sortedPlots.map((id) => plotTile(id))}</div>
+        <div className="card-tiles" style={{ maxHeight: 320, overflowY: 'auto' }}>{sortedPlots.map((id) => plotTile(id))}</div>
       </div>
     </div>
   );
@@ -247,8 +247,8 @@ export default function SauronPanel({ state, cat, dispatch, moveFigureSel, onSel
             <p className="prompt">{firstTurn
               ? 'Plot Step skipped on the first turn. Resolve this turn\'s events.'
               : 'Plot Step — play one plot card OR discard one active plot (not both), or pass. Then resolve this turn\'s events.'}</p>
-            <div className="sauron-plots">
-              {playablePlots(s, cat).slice(0, 8).map((p) => {
+            <div className="sauron-plots" style={{ maxHeight: 260, overflowY: 'auto' }}>
+              {playablePlots(s, cat).map((p) => {
                 const spots = plotLocationChoices(s, cat, p.id);
                 return (
                 <button key={p.id} className="sauron-plot-btn"

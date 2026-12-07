@@ -15,7 +15,7 @@ import { evalMission, minionsInPlay } from './missions';
 import { maybeDrawPeril, advancePlots, drawShadow, drawPlots, playShadow, playShadowReaction, raiseShadowReaction, sauronAuto, lateGameReset, eyePlaceToken, eyeTrackYield, eyeState } from './sauronmech';
 import { beginCombat } from './combat';
 import { influenceAt, clearInfluenceAt, enforceInfluenceRules, isPerilous } from './influence';
-import { tryCompleteQuestsOnExplore, questSubstituteMonster } from './quests';
+import { tryCompleteQuestsOnExplore, questSubstituteMonster, acceptQuestCard } from './quests';
 import { cleanseAtRest, corruptionRestDefeatSteps, corruptionEncounterDraw, corruptionHandLimit, corruptionTravelCap, corruptionStatPenalty, grantFavor } from './corruption';
 
 // ---------------- Hero actions (during HeroActions phase) ----------------
@@ -553,6 +553,10 @@ export function resolveEncounter(state: GameState, cat: Catalog): GameState {
     return s;
   }
   const enc = cat.encounters[pe.cardId];
+  if (acceptQuestCard(s, cat, heroId, pe.cardId)) {
+    s.pendingEncounter = null;
+    return s;
+  }
   const plan = planEncounter(s, cat, heroId, enc?.tree ?? { k: 'none' }, pe.decisions);
   if (!plan.complete) return s; // awaiting a player choice
   if (plan.atoms.length) applyAtoms(s, cat, heroId, plan.atoms, `encounter ${enc?.name ?? pe.cardId}`);

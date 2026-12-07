@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Catalog, GameState, MonsterId } from '../engine/types';
 import { heroArt, combatCardArt } from '../data/art';
 import { useInspect } from './CardInspector';
@@ -26,7 +27,45 @@ export interface EconActions {
   onQuest: () => void;
   onDiscardPlot: () => void;
   onCleanse: () => void;
-  onTradeFavor: (to: string) => void;
+  onTradeFavor: (from: string, to: string, n: number) => void;
+  onTradeItem: (from: string, to: string, item: string) => void;
+  onTradeQuest: (from: string, to: string, cardId: string) => void;
+}
+
+/** Free trade (rulebook p.24) between heroes sharing the active hero's location:
+ *  favor, Items and Encounter Quests, in either direction. */
+function TradeBox({ state, cat, econ }: { state: GameState; cat: Catalog; econ: EconActions }) {
+  const active = state.heroes[state.activeHeroIndex];
+  const group = [active.id, ...econ.tradeTargets];
+  const [from, setFrom] = useState(active.id);
+  const [to, setTo] = useState(econ.tradeTargets[0]);
+  const [n, setN] = useState(1);
+  const giver = state.heroes.find((h) => h.id === from) ?? active;
+  const f = group.includes(from) ? from : active.id;
+  const t = group.includes(to) && to !== f ? to : group.find((g) => g !== f)!;
+  const name = (id: string) => cat.heroes[id]?.name ?? id;
+  return (
+    <div className="trade-box">
+      <b>Trade</b>{' '}
+      <select value={f} onChange={(e) => setFrom(e.target.value)} aria-label="Giver">
+        {group.map((g) => <option key={g} value={g}>{name(g)}</option>)}
+      </select> →{' '}
+      <select value={t} onChange={(e) => setTo(e.target.value)} aria-label="Receiver">
+        {group.filter((g) => g !== f).map((g) => <option key={g} value={g}>{name(g)}</option>)}
+      </select>
+      <div>
+        <input type="number" min={1} max={Math.max(1, giver.favor)} value={n} style={{ width: 48 }}
+          onChange={(e) => setN(Math.max(1, Number(e.target.value) || 1))} aria-label="Favor to give" />
+        <button onClick={() => econ.onTradeFavor(f, t, n)} disabled={giver.favor <= 0}>Give ✦ favor</button>
+      </div>
+      {giver.items.map((it) => (
+        <button key={it} onClick={() => econ.onTradeItem(f, t, it)}>🎒 {it}</button>
+      ))}
+      {(giver.questCards ?? []).map((c) => (
+        <button key={c.cardId} onClick={() => econ.onTradeQuest(f, t, c.cardId)}>📜 {c.name}</button>
+      ))}
+    </div>
+  );
 }
 
 interface Props {
@@ -103,9 +142,15 @@ export default function HeroPanel({ state, cat, active, engageable, canExplore, 
         const q = hero.quests ?? { startingDone: false, advancedDone: false };
         const start = q.startingQuestId ? cat.quests[q.startingQuestId] : undefined;
         const adv = q.advancedQuestId ? cat.quests[q.advancedQuestId] : undefined;
-        if (!start && !adv) return null;
+        if (!start && !adv && !hero.questCards?.length) return null;
         return (
           <div className="hero-quests">
+            {hero.questCards?.map((c) => (
+              <div key={c.cardId} className="quest-chip" title={cat.encounters[c.cardId]?.effect}
+                onClick={() => inspect({ title: c.name, subtitle: 'Encounter Quest', lines: [cat.encounters[c.cardId]?.effect ?? ''] })}>
+                ◷ <strong>{c.name}</strong> — explore {cat.locations[c.target]?.name ?? c.target}
+              </div>
+            ))}
             {start && (
               <div className={`quest-chip${q.startingDone ? ' quest-done' : ''}`}
                 title={`Setup: ${start.setup || '—'}\nTask: ${start.task}\nHow: ${questHowTo(cat, start)}\nReward: ${start.reward}`}
@@ -197,9 +242,7 @@ export default function HeroPanel({ state, cat, active, engageable, canExplore, 
             </button>
           )}
           {econ.canCleanse && <button onClick={econ.onCleanse} disabled={noAct}>Cleanse (2 ✦)</button>}
-          {econ.tradeTargets.map((t) => (
-            <button key={t} onClick={() => econ.onTradeFavor(t)} disabled={noAct || hero.favor <= 0}>Give 1 ✦ → {t}</button>
-          ))}
+          {econ.tradeTargets.length > 0 && <TradeBox state={state} cat={cat} econ={econ} />}
           <button className="primary" onClick={onEndTurn}>End turn</button>
         </div>
       )}

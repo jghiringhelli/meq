@@ -9,7 +9,7 @@ import {
   newGameCode,
   type SessionCallbacks as SessionCallbacksShared,
   type Net as NetShared,
-} from 'boardgame-kit/session';
+} from './kitSession';
 
 export { newGameCode };
 

@@ -25,7 +25,7 @@ export { legalMoves, moveOptions, validateMovePayment } from './mechanics';
 export { resolveShadowReaction, resolveTreeDecision, autoResolvePendingTree } from './combat';
 export {
   heroDarkPath, heroRetrieveFavor, heroConsultCharacter, heroCompleteQuest,
-  heroDiscardPlot, heroTradeFavor, heroTradeItem, heroCleanseCorruption,
+  heroDiscardPlot, heroTradeFavor, heroTradeItem, heroTradeQuest, heroCleanseCorruption,
   favorHere, charactersHere, plotHere, targetablePlot, canCleanse, canDarkPath, canCompleteQuest, otherHeroesHere,
   canDiscardPlot, plotCounterCost, consultWouldCorrupt,
   heroSurvey, canSurvey,

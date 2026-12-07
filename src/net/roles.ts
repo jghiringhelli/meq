@@ -59,6 +59,8 @@ export function actionRole(state: GameState, action: Action): RoleId | 'flow' {
     case 'discardPlot':
     case 'cleanse':
     case 'tradeFavor':
+    case 'tradeItem':
+    case 'tradeQuest':
     case 'survey':
       return action.heroId;
     case 'combatOrPeril':
@@ -94,8 +96,14 @@ export function actionRole(state: GameState, action: Action): RoleId | 'flow' {
       return state.pendingTree?.actor === 'hero'
         ? (state.pendingTree.heroId as RoleId)
         : SAURON_ROLE;
-    case 'choice':
-      return state.pendingChoice?.seat === 'sauron' ? SAURON_ROLE : activeRole(state);
+    case 'choice': {
+      const c = state.pendingChoice;
+      if (!c) return activeRole(state);
+      if (c.seat === 'sauron') return SAURON_ROLE;
+      // A hero-seat choice (e.g. Training picked during Sauron's turn) belongs to
+      // THAT hero's controller, not whoever happens to hold the initiative.
+      return state.heroes.find((h) => h.seat === c.seat)?.id ?? activeRole(state);
+    }
     case 'chooseEncounter':
     case 'revealEncounter':
     case 'dismissReveal':
