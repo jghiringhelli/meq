@@ -1448,6 +1448,27 @@ function maybeBeginFinale(s: GameState, cat: Catalog): GameState {
     h.hand.reduce((n, id) => n + (cat.combatCards[id]?.attack ?? 0) + (cat.combatCards[id]?.defense ?? 0), 0);
   const champion = s.heroes.filter((h) => h.status === 'active')
     .sort((a, b) => handPower(b) - handPower(a))[0] ?? s.heroes[0];
+  const note = `Finale contested (${trigger} reached the end, ${dom ?? 'neither'} dominant): ${wraith.name} (health ${s.sauron.finaleWraithHealth}, fortitude ${s.sauron.finaleWraithFortitude}, mod ${mod >= 0 ? '+' : ''}${mod}); Sauron reveals his secret mission — ${sauronMission?.name ?? 'unknown'}.`;
+  const active = s.heroes.filter((h) => h.status === 'active');
+  if (s.interactiveFinale && s.humanSide === 'Hero' && active.length > 1) {
+    s.pendingFinaleChampion = { wraithId, heroIds: active.map((h) => h.id), note };
+    return s;
+  }
+  return seatFinaleChampion(s, cat, champion.id, wraithId, note);
+}
+
+/** Heroes' choice of champion (Finale step 5), then the final battle begins. */
+export function chooseFinaleChampion(state: GameState, cat: Catalog, heroId: HeroId): GameState {
+  const s = clone(state);
+  const p = s.pendingFinaleChampion;
+  if (!p || !p.heroIds.includes(heroId)) throw new Error('No such champion');
+  s.pendingFinaleChampion = null;
+  return seatFinaleChampion(s, cat, heroId, p.wraithId, p.note);
+}
+
+function seatFinaleChampion(s: GameState, cat: Catalog, championId: HeroId, wraithId: string, note: string): GameState {
+  const champion = s.heroes.find((h) => h.id === championId)!;
+  const wraith = cat.minions[wraithId];
   (s.map.minionsAt ||= {});
   // Finale step 3 (Prepare): the Ringwraiths may already be on the board as a
   // normal stage-II/III minion. Strip any existing figures and all prior damage
@@ -1459,7 +1480,7 @@ function maybeBeginFinale(s: GameState, cat: Catalog): GameState {
   if (s.map.minionHealth) delete s.map.minionHealth[wraithId];
   if (s.map.minionReturnPending) s.map.minionReturnPending = s.map.minionReturnPending.filter((m) => m !== wraithId);
   (s.map.minionsAt[champion.location] ||= []).push(wraithId);
-  log(s, 'finale', 'Sauron', `Finale contested (${trigger} reached the end, ${dom ?? 'neither'} dominant): ${wraith.name} (health ${s.sauron.finaleWraithHealth}, fortitude ${s.sauron.finaleWraithFortitude}, mod ${mod >= 0 ? '+' : ''}${mod}) vs champion ${cat.heroes[champion.id].name} at ${champion.location}; Sauron reveals his secret mission — ${sauronMission?.name ?? 'unknown'}. The final battle begins.`);
+  log(s, 'finale', 'Sauron', `${note} Champion: ${cat.heroes[champion.id].name} at ${champion.location} vs ${wraith.name}. The final battle begins.`);
   // Finale step 6 — Combat: open the SINGLE, decisive battle immediately (manual
   // p.33: "players no longer take normal turns"). endCombat adjudicates the game
   // from its outcome — Ringwraiths destroyed → heroes win, else Sauron wins.

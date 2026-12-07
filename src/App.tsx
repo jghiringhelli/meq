@@ -211,6 +211,18 @@ export default function App() {
     setState(resolveChoice(state, catalog, missionAware.combatOption(state, catalog, pc.options, heroRng.current)));
   }, [catalog, state, net.role, isAiHero]);
 
+  // Finale champion: when every hero is AI-driven (online, nobody claimed them) the AI picks
+  // the strongest drawn hand, as the manual advises.
+  useEffect(() => {
+    if (!catalog || !state || state.winner || net.role === 'client') return;
+    const p = state.pendingFinaleChampion;
+    if (!p || !p.heroIds.every((id) => isAiHero(id))) return;
+    const power = (id: HeroId) => (state.heroes.find((h) => h.id === id)?.hand ?? [])
+      .reduce((n, c) => n + (catalog.combatCards[c]?.attack ?? 0) + (catalog.combatCards[c]?.defense ?? 0), 0);
+    const best = [...p.heroIds].sort((a, b) => power(b) - power(a))[0];
+    dispatch({ t: 'chooseChampion', heroId: best });
+  }, [catalog, state, net.role, isAiHero]);
+
   useEffect(() => {
     if (!catalog || !state || state.winner) return;
     if (net.role === 'client') return;
@@ -224,7 +236,7 @@ export default function App() {
     // Pause the AI hero driver ONLY for the decisions a human Sauron must make;
     // every other pending (hero choices, combat, encounters) is resolved inside
     // advanceHeroSide, so it must be allowed to run to reach/resume them.
-    if (state.pendingCombatOrPeril || state.pendingPerilPick || state.pendingShadowReaction || state.pendingTree) return;
+    if (state.pendingCombatOrPeril || state.pendingPerilPick || state.pendingFinaleChampion || state.pendingShadowReaction || state.pendingTree) return;
     // The interactive Setup influence placement precedes turn 1 entirely —
     // don't let the hero AI race ahead while a human Sauron is still laying
     // out the starting board.
@@ -267,6 +279,7 @@ export default function App() {
     setSeed(fresh);
     heroRng.current = mulberry32(fresh ^ 0x9e3779b9);
     const s = newGame(catalog, fresh, heroIds, humanSide, humanSide === 'Sauron');
+    s.interactiveFinale = true;
     setState(s);
     setSetup(false);
     if (pendingHost) {
@@ -715,7 +728,7 @@ export default function App() {
   // dark side's AI step, glowing when nothing is left and warning otherwise.
   const travelModalOpen = !!(travelTo && inHeroActions && !ambush);
   const anyPending = !!(state.sauronCombatInfluence || state.pendingCombat || state.pendingChoice || state.pendingEncounter
-    || state.pendingReveal || state.pendingTree || state.pendingCombatOrPeril || state.pendingPerilPick || state.pendingShadowReaction
+    || state.pendingReveal || state.pendingTree || state.pendingCombatOrPeril || state.pendingPerilPick || state.pendingFinaleChampion || state.pendingShadowReaction
     || state.lastCombatSummary || travelModalOpen || state.setupInfluencePending || state.setupHandPending);
   const smartMode: 'endTurn' | 'advance' | null =
     state.winner || anyPending || iControlSauron ? null
@@ -947,6 +960,17 @@ export default function App() {
           <span>Combat or Peril at <b>{cat.locations[state.pendingCombatOrPeril.loc]?.name ?? state.pendingCombatOrPeril.loc}</b> — Sauron chooses:</span>
           <button onClick={() => doCombatOrPeril('combat')}>Force combat</button>
           <button onClick={() => doCombatOrPeril('peril')}>Draw Peril</button>
+        </div>
+      )}
+
+      {state.pendingFinaleChampion && (
+        <div className="banner combat-or-peril">
+          <span>Finale — choose the champion who faces the Ringwraith:</span>
+          {state.pendingFinaleChampion.heroIds.map((id) => (
+            <button key={id} onClick={() => dispatch({ t: 'chooseChampion', heroId: id })}>
+              {cat.heroes[id]?.name ?? id} (life {state.heroes.find((h) => h.id === id)?.life ?? '?'}, hand {state.heroes.find((h) => h.id === id)?.hand.length ?? '?'})
+            </button>
+          ))}
         </div>
       )}
 

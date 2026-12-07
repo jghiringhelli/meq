@@ -1503,7 +1503,7 @@ export function advanceHeroSide(
       s = autoResolvePendingTree(s, cat); continue;
     }
     if (s.pendingCombat) { break; }
-    if (s.pendingCombatOrPeril || s.pendingPerilPick) { break; }
+    if (s.pendingCombatOrPeril || s.pendingPerilPick || s.pendingFinaleChampion) { break; }
     if (s.pendingEncounter) {
       const heroId = s.heroes[s.activeHeroIndex]?.id;
       if (heroId && !isAiHero(heroId)) break;

@@ -4,6 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { cat, freshGame } from './helpers';
 import { advance } from '../src/engine/game';
+import { applyAction } from '../src/engine/actions';
 import { evalMission } from '../src/engine/missions';
 import { checkWin } from '../src/engine/phases';
 import { STORY_FINALE, SHADOW_FALLS, SAURON_STAGE_III } from '../src/engine/types';
@@ -66,7 +67,7 @@ function shapeSauronMission(s: GameState, id: string, met: boolean, markers: [nu
 }
 
 /** Build a StoryAdvance-ready state, run the phase, and return the result. */
-function run(o: Setup): GameState {
+function run(o: Setup & { human?: boolean }): GameState {
   let s = freshGame(7);
   s.round = 5; s.story.turn = 5;
   s.story.finale = false; s.story.finaleWinner = undefined;
@@ -77,9 +78,26 @@ function run(o: Setup): GameState {
   shapeHeroMission(s, o.heroMission, o.heroMet);
   shapeSauronMission(s, o.sauronMission, o.sauronMet, o.sauron);
   s.phase = 'StoryAdvance'; s.activeSide = 'Hero'; s.activeHeroIndex = 0;
+  s.humanSide = o.human ? 'Hero' : (null as never);
+  s.interactiveFinale = !!o.human;
   s = advance(s, cat);
   return s;
 }
+
+describe('Finale step 5 — heroes choose the champion', () => {
+  it('a human hero side is asked, then the chosen hero fights', () => {
+    const L = freshGame(7).story.length;
+    const o = { ...base({ hero: L, sauron: [5, 5, 5], heroMet: false }), human: true };
+    let s = run(o);
+    expect(s.pendingFinaleChampion?.heroIds.length).toBeGreaterThan(1);
+    expect(s.pendingCombat).toBeFalsy();
+    const pick = s.pendingFinaleChampion!.heroIds[1];
+    s = applyAction(s, cat, { t: 'chooseChampion', heroId: pick });
+    expect(s.pendingFinaleChampion).toBeNull();
+    expect(s.story.finaleCombat).toBe(true);
+    expect(s.pendingCombat?.attacker.refId).toBe(pick);
+  });
+});
 
 const base = (over: Partial<Setup>): Setup => ({
   hero: 0, sauron: [0, 0, 0],
