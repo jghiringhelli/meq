@@ -4,9 +4,8 @@ Found in the pre-beta fidelity audit and not fixed yet. Reports and PRs welcome.
 
 ## Privacy`r`n- Online play now redacts hidden state per player (hands, decks, Sauron's plots/Shadow hand, secret missions, facedown monster tokens, seed). The host's own device still holds the full state, and some log lines may name hidden cards. Not yet tested with real browser peers.`r`n`r`n## Rules fidelity
 **Hero combat cards**
-- Random-discard cards (Éometh Trample, Overhead Swing, Wear Down) can pick the opponent's already-revealed card.
 - Eleanor: Rest draws only from the life pool; Retreat is forced to the first adjacent location.
-- Strategize (reveal hand) and Anticipate (reveal first) are no-ops; Heightened Senses / Outmaneuver auto-declare the type.
+- Strategize (reveal hand) is a no-op; Heightened Senses / Outmaneuver auto-declare the type.
 
 **Encounters**
 - `heal` for "rest pool" cards, `healPer`, #27 Land of the Great Eye, #85 (`addInfluence` vs `placeInfluence`) and #41 (lost condition) differ from the printed text.
