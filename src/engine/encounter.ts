@@ -27,6 +27,7 @@ import { nextInt } from './rng';
 import {
   gainCorruption as gainCorruptionCards,
   discardCorruption as discardCorruptionCards,
+  discardCorruptionById,
   discardAllCorruption as discardAllCorruptionCards,
   corruptionStatPenalty, grantFavor,
 } from './corruption';
@@ -170,6 +171,84 @@ export function planEncounter(
     { label: 'Decline', eff: { k: 'none' } as EffTree },
   ]);
 
+  /** Ask the player (via the shared decision list) to choose among `labels`.
+   *  Returns the chosen index, or null after raising the pending prompt. */
+  function pickOne(prompt: string, labels: string[]): number | null {
+    const idx = cursor++;
+    const d = decisions[idx];
+    if (d === undefined || d < 0 || d >= labels.length) {
+      pending = { prompt, options: labels.map((label) => ({ label, enabled: true })) };
+      return null;
+    }
+    return d;
+  }
+
+  /** Atoms where the printed card lets the HERO choose what is lost or gained
+   *  (which cards/items/corruption to discard, which attribute to raise, which
+   *  region token to remove). Returns the concrete atoms, 'pending' while a
+   *  choice is owed, or null when there is no real choice (all/none/only one). */
+  function planPick(atom: Atom): Atom[] | 'pending' | null {
+    const hero = s.heroes.find((x) => x.id === heroId);
+    if (!hero) return null;
+    const out: Atom[] = [];
+    const pickMany = (n: number, pool: string[], what: string, label: (v: string) => string, make: (v: string) => Atom): Atom[] | 'pending' => {
+      const sim = [...pool];
+      for (let i = 0; i < n; i++) {
+        const distinct = [...new Set(sim)];
+        const d = pickOne(`Choose ${what} to discard (${n - i} left):`, distinct.map(label));
+        if (d === null) return 'pending';
+        out.push(make(distinct[d]));
+        sim.splice(sim.indexOf(distinct[d]), 1);
+      }
+      return out;
+    };
+    switch (atom.op) {
+      case 'discardHand': {
+        let want = atom.n ?? 0;
+        if (atom.toHand !== undefined) want += Math.max(0, hero.hand.length - atom.toHand);
+        if (atom.perCorruption) want += hero.corruptionCards.length;
+        if (want <= 0 || want >= hero.hand.length) return null;
+        const power = (id: string) => (cat.combatCards[id]?.attack ?? 0) + (cat.combatCards[id]?.defense ?? 0);
+        return pickMany(want, [...hero.hand].sort((a, b) => power(a) - power(b)), 'a card', (id) => cat.combatCards[id]?.name ?? id, (id) => ({ op: 'discardCardId', id }));
+      }
+      case 'discardItem': {
+        if (atom.n <= 0 || atom.n >= hero.items.length) return null;
+        return pickMany(atom.n, hero.items, 'an Item', (v) => v, (item) => ({ op: 'discardItemNamed', item }));
+      }
+      case 'discardCorruption': {
+        const held = hero.corruptionCards ?? [];
+        if (atom.n <= 0 || atom.n >= held.length) return null;
+        return pickMany(atom.n, held, 'a Corruption card', (id) => cat.corruption[id]?.name ?? id, (id) => ({ op: 'discardCorruptionId', id }));
+      }
+      case 'redeemGrace': {
+        const held = hero.corruptionCards ?? [];
+        const k = Math.min(hero.favor, hero.corruption);
+        if (k <= 0 || k >= held.length) return null;
+        const r = pickMany(k, held, 'a Corruption card', (id) => cat.corruption[id]?.name ?? id, (id) => ({ op: 'discardCorruptionId', id }));
+        return r === 'pending' ? r : [{ op: 'loseFavor', n: k }, ...r];
+      }
+      case 'gainStat': {
+        if (atom.stat !== 'choice') return null;
+        const best = bestStatToRaise(hero);
+        const open = (['fortitude', 'strength', 'agility', 'wisdom'] as const)
+          .filter((st) => (hero.levels?.[st] ?? 0) < 2)
+          .sort((a, b) => Number(b === best) - Number(a === best)); // AI heroes take the first option
+        if (open.length === 0) return null;
+        const d = pickOne('Raise which attribute?', open.map((st) => `${st[0].toUpperCase()}${st.slice(1)} (level ${hero.levels?.[st] ?? 0}/2)`));
+        return d === null ? 'pending' : [{ op: 'gainStat', stat: open[d], n: atom.n }];
+      }
+      case 'discardMonsterToken': {
+        const region = heroRegion(s, cat, heroId);
+        const locs = Object.entries(s.map.monstersAt)
+          .filter(([loc, arr]) => cat.locations[loc]?.regionColor === region && arr.length > 0).map(([loc]) => loc);
+        if (locs.length <= 1) return null;
+        const d = pickOne('Discard a monster token from which location?', locs.map((l) => cat.locations[l]?.name ?? l));
+        return d === null ? 'pending' : [{ op: 'discardMonsterTokenAt', location: locs[d], n: atom.n }];
+      }
+      default: return null;
+    }
+  }
+
   function walk(node: EffTree): void {
     if (pending) return;
     switch (node.k) {
@@ -202,10 +281,12 @@ export function planEncounter(
             return;
           }
         }
+        const picked = planPick(node.atom);
+        if (picked === 'pending') return;
+        if (picked) { atoms.push(...picked); return; }
         atoms.push(node.atom);
         return;
       }
-      case 'raw':
       case 'none':
         return;
       case 'shieldBlock': {
@@ -275,7 +356,11 @@ export function planEncounter(
           return;
         }
         const chosen = options[decision];
-        if (chosen.cost) atoms.push(chosen.cost);
+        if (chosen.cost) {
+          const paid = planPick(chosen.cost);
+          if (paid === 'pending') return;
+          atoms.push(...(paid ?? [chosen.cost]));
+        }
         walk(chosen.eff);
         return;
       }
@@ -406,6 +491,20 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
       if (hero.items.includes(atom.item)) return `already holds ${atom.item}`;
       hero.items.push(atom.item);
       return `gain item ${atom.item}`;
+    }
+    case 'discardItemNamed': {
+      const i = hero.items.indexOf(atom.item);
+      if (i >= 0) hero.items.splice(i, 1);
+      return `discard ${atom.item}`;
+    }
+    case 'discardCorruptionId': {
+      const ok = discardCorruptionById(s, hero.id, atom.id);
+      return ok ? `-1 corruption (${cat.corruption[atom.id]?.name ?? atom.id})` : '';
+    }
+    case 'discardMonsterTokenAt': {
+      const arr = s.map.monstersAt[atom.location];
+      if (arr?.length) arr.splice(0, atom.n);
+      return `discard ${atom.n} monster token at ${cat.locations[atom.location]?.name ?? atom.location}`;
     }
     case 'discardItem': { for (let i = 0; i < atom.n && hero.items.length; i++) hero.items.pop(); return `discard ${atom.n} item`; }
     case 'gainStat': {
