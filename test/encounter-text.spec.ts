@@ -22,6 +22,29 @@ function pend(cardId: string, decisions: number[]) {
   return { s, hero, group };
 }
 
+describe('Sauron decisions and tied markers', () => {
+  it('Lost in the Wild lets a human Sauron pick the destination', async () => {
+    const { encounterPlan } = await import('../src/engine/phases');
+    const { s } = pend('enc-rhudaur-and-grey-mountains-lost-in-the-wild', [1]);
+    s.humanSide = 'Sauron' as never;
+    const plan = encounterPlan(s, cat)!;
+    expect(plan.complete).toBe(false);
+    expect(plan.pending?.by).toBe('sauron');
+    s.humanSide = 'Hero' as never;
+    expect(encounterPlan(s, cat)!.complete).toBe(true);
+  });
+
+  it('a human hero resting with tied Sauron markers chooses which advances', async () => {
+    const { leftmostTied, advanceLeftmostMarker } = await import('../src/engine/mechanics');
+    const s = freshGame();
+    s.story.sauron = { yellow: 2, black: 2, red: 3 };
+    expect(leftmostTied(s)).toEqual(['yellow', 'black']);
+    expect(advanceLeftmostMarker(s, 'black')).toBe('black');
+    expect(s.story.sauron.black).toBe(3);
+    expect(advanceLeftmostMarker(s, 'red')).toBe('yellow'); // red is not leftmost: falls back
+  });
+});
+
 describe('encounter card text', () => {
   it('reusable shuffles the discard pile back into its Encounter deck', () => {
     const { s, group } = pend('enc-eriador-and-enedwaith-the-road-goes-ever-on-and-on', []);

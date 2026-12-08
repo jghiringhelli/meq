@@ -3399,7 +3399,8 @@
             "eff": {
               "k": "op",
               "atom": {
-                "op": "moveAdjacent"
+                "op": "moveAdjacent",
+                "by": "sauron"
               }
             }
           }

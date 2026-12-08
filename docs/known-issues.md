@@ -7,9 +7,8 @@ Found in the pre-beta fidelity audit and not fixed yet. Reports and PRs welcome.
 
 ## Rules fidelity
 **Encounters**
-- #27 Land of the Great Eye, #85 and #41 may differ slightly from the printed text (not re-audited).
-- Conditions on some cards read the state before the card's own earlier steps resolve (#8, #11).
-- "Sauron may…" / "allow Sauron to…" decisions (#23, #68, #71, #88) are taken by the hero, even when Sauron is human.
+- #27 Land of the Great Eye, #85 and #41 were re-audited and match the printed text.
+- "Sauron may…" decisions are now taken by a human Sauron (#23, #71, #88). #68 is still taken by the hero.
 - Several human choices in the tree machinery are still auto-picked (discard item/corruption, place character).
 
 **Sauron cards**
@@ -17,8 +16,8 @@ Found in the pre-beta fidelity audit and not fixed yet. Reports and PRs welcome.
 - Some event choices of a human Sauron are still auto-resolved.
 
 **Turn cycle**
-- A tie for the leftmost marker auto-picks yellow → black → red (the rulebook lets the hero choose).
+- A human hero chooses among tied leftmost markers when resting. When a hero is defeated, the tie is still auto-picked (yellow → black → red).
 
 ## UI
-- Finale champion is auto-picked; no display of secret mission progress; no reasons on disabled buttons.
+- Secret mission progress is shown (fulfilled right now / not yet). Finale champion is auto-picked; no reasons on disabled buttons.
 - No hot-seat "pass device" screen; `docs/ui.md` is outdated.

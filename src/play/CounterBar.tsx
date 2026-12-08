@@ -1,6 +1,7 @@
 import type { Catalog, GameState } from '../engine/types';
 import { STAGE_SIZE, SHADOW_FALLS, STORY_FINALE } from '../engine/types';
 import { shadowPoolArt } from '../data/art';
+import { evalMission } from '../engine/missions';
 
 // The physical MEQ story track: START (0) → 18 spaces, Finale at 18, The Shadow
 // Falls at the midpoint (10), stage boundaries every 6 spaces. The green Hero
@@ -67,13 +68,18 @@ function EyeTracksViz({ state }: { state: GameState }) {
   );
 }
 
-export default function CounterBar({ state, cat, revealHeroMission = true }: {
+export default function CounterBar({ state, cat, revealHeroMission = true, revealSauronMission = false }: {
   state: GameState; cat: Catalog;
   /** Whether THIS viewer is entitled to see the heroes' secret mission (hidden
    *  from a human Sauron player online — defaults to true for solo/local play,
    *  where there's no other human on the network to keep it secret from). */
   revealHeroMission?: boolean;
+  /** Whether THIS viewer controls Sauron and may see his secret mission. */
+  revealSauronMission?: boolean;
 }) {
+  const heroM = state.secretHeroMission ? cat.heroMissions[state.secretHeroMission] : undefined;
+  const sauronM = state.secretSauronMission ? cat.sauronMissions[state.secretSauronMission] : undefined;
+  const status = (m: typeof heroM) => (m ? (evalMission(m.condition, state, cat) ? '✓ fulfilled right now' : '○ not fulfilled yet') : '');
   return (
     <>
       <StoryTrackViz state={state} />
@@ -98,14 +104,17 @@ export default function CounterBar({ state, cat, revealHeroMission = true }: {
         <span className="value">influence {state.sauron.influence}</span>
         <img className="shadow-pool-viz" src={shadowPoolArt(state.sauron.influence)}
           alt="" title={`Shadow Pool — ${Math.min(12, state.sauron.influence)} / 12 influence placed`} />
-        <span className="sub" title="hidden from the heroes">mission: ???</span>
+        {revealSauronMission && sauronM
+          ? <span className="sub" title={sauronM.text}>mission: {sauronM.name} — {status(sauronM)}</span>
+          : <span className="sub" title="hidden from the heroes">mission: ???</span>}
       </div>
       <EyeTracksViz state={state} />
-      {revealHeroMission && state.secretHeroMission && cat.heroMissions[state.secretHeroMission] && (
-        <div className="counter mission" title={cat.heroMissions[state.secretHeroMission].text}>
+      {revealHeroMission && heroM && (
+        <div className="counter mission" title={heroM.text}>
           <span className="label">Your Mission</span>
-          <span className="value">{cat.heroMissions[state.secretHeroMission].name}</span>
-          <span className="sub">{cat.heroMissions[state.secretHeroMission].text}</span>
+          <span className="value">{heroM.name}</span>
+          <span className="sub">{heroM.text}</span>
+          <span className="sub">{status(heroM)}</span>
         </div>
       )}
       {!revealHeroMission && (

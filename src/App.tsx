@@ -773,7 +773,7 @@ export default function App() {
 
       <div className="top-rail">
         <Collapsible id="track" icon="📊" label="Track" summary={trackSummary} open={isPanelOpen('track')} onToggle={togglePanel}>
-          <CounterBar state={state} cat={cat} revealHeroMission={seesHeroMission} />
+          <CounterBar state={state} cat={cat} revealHeroMission={seesHeroMission} revealSauronMission={iControlSauron} />
         </Collapsible>
         <Collapsible id="decks" icon="🂠" label="Discards" summary={decksSummary} open={isPanelOpen('decks')} onToggle={togglePanel}>
           <DeckBar state={state} cat={cat} />

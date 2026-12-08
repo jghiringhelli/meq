@@ -154,7 +154,7 @@ function canAfford(s: GameState, _cat: Catalog, heroId: HeroId, cost?: Atom): bo
 
 // ---- planning walk ------------------------------------------------------
 
-export interface PlanPending { prompt: string; options: { label: string; enabled: boolean }[]; }
+export interface PlanPending { prompt: string; options: { label: string; enabled: boolean }[]; by?: 'sauron'; }
 export interface PlanResult {
   complete: boolean;
   atoms: Atom[];
@@ -177,14 +177,21 @@ export function planEncounter(
 
   /** Ask the player (via the shared decision list) to choose among `labels`.
    *  Returns the chosen index, or null after raising the pending prompt. */
-  function pickOne(prompt: string, labels: string[]): number | null {
+  function pickOne(prompt: string, labels: string[], by?: 'sauron'): number | null {
     const idx = cursor++;
     const d = decisions[idx];
     if (d === undefined || d < 0 || d >= labels.length) {
-      pending = { prompt, options: labels.map((label) => ({ label, enabled: true })) };
+      pending = { prompt, options: labels.map((label) => ({ label, enabled: true })), by };
       return null;
     }
     return d;
+  }
+
+  /** A decision the card gives to Sauron. A human Sauron is asked; otherwise
+   *  the automa takes the listed first option (no decision is consumed). */
+  const humanSauron = s.humanSide === 'Sauron' && !s.sauronReactsAuto;
+  function sauronPick(prompt: string, labels: string[]): number | null {
+    return humanSauron ? pickOne(prompt, labels, 'sauron') : 0;
   }
 
   /** Atoms where the printed card lets the HERO choose what is lost or gained
@@ -279,6 +286,13 @@ export function planEncounter(
         const d = pickOne('Search for which Plot?', have.map((id) => cat.plots.find((p) => p.id === id)?.name ?? id));
         return d === null ? 'pending' : [{ op: 'plotTutor', ids: [have[d]] }];
       }
+      case 'forceSauronDiscard': {
+        const hand = s.sauron.plotHand ?? [];
+        if (atom.pile !== 'plot' || !humanSauron || hand.length <= 1 || atom.n !== 1) return null;
+        const distinct = [...new Set(hand)];
+        const d = sauronPick('Choose a Plot card to discard from your hand:', distinct.map((id) => cat.plots.find((p) => p.id === id)?.name ?? id));
+        return d === null ? 'pending' : [{ op: 'discardPlotId', id: distinct[d] }];
+      }
       default: return null;
     }
   }
@@ -302,15 +316,11 @@ export function planEncounter(
           const hero = s.heroes.find((x) => x.id === heroId)!;
           const dests = adjacentLocations(cat, hero.location);
           if (dests.length > 1) {
-            const idx = cursor++;
-            const decision = decisions[idx];
-            if (decision === undefined || decision < 0 || decision >= dests.length) {
-              pending = {
-                prompt: 'Move to which adjacent location?',
-                options: dests.map((d) => ({ label: cat.locations[d]?.name ?? d, enabled: true })),
-              };
-              return;
-            }
+            const labels = dests.map((d) => cat.locations[d]?.name ?? d);
+            const decision = node.atom.by === 'sauron'
+              ? sauronPick('Sauron moves the hero to which adjacent location?', labels)
+              : pickOne('Move to which adjacent location?', labels);
+            if (decision === null) return;
             atoms.push({ op: 'moveAdjacent', to: dests[decision] });
             return;
           }
@@ -374,10 +384,13 @@ export function planEncounter(
       case 'optional':
       case 'choice': {
         const options = node.k === 'optional' ? optionsToChoice(node) : node.options;
+        const bySauron = node.k === 'choice' && /^sauron chooses/i.test(node.prompt);
+        if (bySauron && !humanSauron) { walk(options[0].eff); return; }
         const idx = cursor++;
         const decision = decisions[idx];
         if (decision === undefined || decision < 0 || decision >= options.length) {
           pending = {
+            by: bySauron ? 'sauron' : undefined,
             prompt: node.k === 'optional' ? 'You may choose:' : node.prompt,
             // An option whose only effect is spending something the hero lacks
             // (e.g. "spend 1 favor" with 0 favor) is not a real choice.
@@ -964,6 +977,14 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
       if (deck.length < 2) return '';
       deck.push(deck.shift()!);
       return 'top plot sent to the bottom';
+    }
+    case 'discardPlotId': {
+      const hand = s.sauron.plotHand ?? [];
+      const i = hand.indexOf(atom.id);
+      if (i < 0) return '';
+      hand.splice(i, 1);
+      (s.sauron.plotDiscard ||= []).push(atom.id);
+      return `Sauron discards ${cat.plots.find((p) => p.id === atom.id)?.name ?? atom.id}`;
     }
     case 'plotFromDiscardId': {
       const disc = s.sauron.plotDiscard ?? [];

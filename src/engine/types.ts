@@ -214,7 +214,7 @@ export type Atom =
   | { op: 'discardCorruptionId'; id: CardId }
   | { op: 'discardMonsterTokenAt'; location: LocationId; n: number }
   | { op: 'gainStat'; stat: 'fortitude' | 'strength' | 'agility' | 'wisdom' | 'choice'; n: number }
-  | { op: 'moveAdjacent'; to?: LocationId }
+  | { op: 'moveAdjacent'; to?: LocationId; by?: 'sauron' }
   | { op: 'moveToEncounter'; location: string }
   | { op: 'placeCharacter'; who: string; location: string; ifInPlay?: boolean }
   | { op: 'explore'; location: string }
@@ -245,6 +245,7 @@ export type Atom =
   | { op: 'plotPeekReorder' }                      // saruman's-lies: peek top plot, keep on top or bury it
   | { op: 'plotBuryTop' }                          // chosen branch of plotPeekReorder
   | { op: 'plotFromDiscardId'; id: string }        // chosen branch of plotFromDiscard
+  | { op: 'discardPlotId'; id: string }            // chosen branch of forceSauronDiscard (plot) for a human Sauron
   | { op: 'plotFromDiscard' }                      // lord-of-the-rings: retrieve the best plot from the discard to hand
   | { op: 'plotTutor'; ids: string[] }             // the-ithil-stone: fetch a named plot from deck/discard to hand
   | { op: 'skipAmbush' }                           // hero avoids the pending ambush this turn
