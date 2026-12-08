@@ -857,6 +857,8 @@ export interface GameState {
     heldToken?: { regionId: string; token: string };
     /** Command: the one monster token allowed per Command action has been used. */
     monsterDone?: boolean;
+    /** Command: figures already moved this action, keyed `kind:id@location` (a figure moves once per action). */
+    moved?: string[];
     /** Influence: locations filled during this action (the only tokens that can be taken back). */
     placed?: string[];
     /** Influence: tokens of this action put in the Shadow Pool (at most 2, chosen by the player). */

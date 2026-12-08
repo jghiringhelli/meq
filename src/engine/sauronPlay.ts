@@ -218,6 +218,7 @@ export function boardFigures(s: GameState): { kind: 'monster' | 'minion'; id: st
  *  may enter havens). */
 export function moveTargets(s: GameState, cat: Catalog, kind: 'monster' | 'minion', from: LocationId, id?: string): LocationId[] {
   const nbrs = adjacentLocations(cat, from);
+  if (id && s.sauronPending?.moved?.includes(`${kind}:${id}@${from}`)) return [];
   if (kind === 'minion') {
     // The Black Serpent and the Ringwraiths may move up to two locations per command.
     if (id !== 'minion-black-serpent' && id !== 'minion-ringwraiths') return nbrs;
@@ -437,6 +438,8 @@ export function sauronMoveFigure(
   if (i < 0) return state;
   at.splice(i, 1);
   (map[to] ||= []).push(id);
+  const q = s.sauronPending!;
+  q.moved = [...(q.moved ?? []).filter((k) => k !== `${kind}:${id}@${from}`), `${kind}:${id}@${to}`];
   spendCommand(s);
   const name = kind === 'monster' ? cat.monsters[id]?.name : cat.minions[id]?.name;
   log(s, 'sauron', 'Sauron', `moves ${name ?? id} to ${to}`);
