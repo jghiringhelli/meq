@@ -106,6 +106,8 @@ async function step(page: Page, allowMove: boolean): Promise<string> {
   if (r) return r;
 
   // 3. Combat card / preparation choice.
+  r = await clickFirst(page.locator('.sauron-report button'), 'sauron-report');
+  if (r) return r;
   r = await clickFirst(page.locator('.cb-options .cb-opt:not([disabled])'), 'combat');
   if (r) return r;
 
@@ -154,7 +156,7 @@ async function step(page: Page, allowMove: boolean): Promise<string> {
   }
   r = await clickFirst(page.getByRole('button', { name: 'End turn' }), 'end-turn');
   if (r) return r;
-  r = await clickFirst(page.locator('.actions').getByRole('button', { name: 'Rest', exact: true }), 'rest');
+  r = await clickFirst(page.locator('.actions').getByRole('button', { name: /^(Rest|Confirm rest\?)$/ }), 'rest');
   if (r) return r;
 
   // 8. Phase flow (non-HeroActions steps a human must click through).

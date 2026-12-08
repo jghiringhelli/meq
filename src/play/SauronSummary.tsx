@@ -7,7 +7,7 @@ import type { GameState, LogEvent } from '../engine/types';
 //  - `lastTurn`: the most recent contiguous block of Sauron-side actions (his last
 //    full turn: story/plot/event/action steps).
 // Both are public information; Sauron's hidden hand is never listed here.
-function deriveSummary(log: LogEvent[]): { setup: LogEvent[]; lastTurn: LogEvent[]; round: number } {
+export function deriveSummary(log: LogEvent[]): { setup: LogEvent[]; lastTurn: LogEvent[]; round: number } {
   const setup = log.filter((e) => e.type === 'setup' && e.actor === 'Sauron');
   let end = -1;
   for (let i = 0; i < log.length; i++) {
