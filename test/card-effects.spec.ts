@@ -302,6 +302,18 @@ describe('atom: heal', () => {
     expect(h.deck.length).toBe(deck + 3);
   });
 
+  it('scope "rest" shuffles only the rest pool and leaves damage', () => {
+    const s = freshGame();
+    const h = heroOf(s);
+    const deck = h.deck.length;
+    h.discard = ['r1', 'r2'];
+    h.damagePool = ['d1'];
+    applyAtom(s, cat, h.id, { op: 'heal', scope: 'rest' });
+    expect(h.discard.length).toBe(0);
+    expect(h.damagePool.length).toBe(1);
+    expect(h.deck.length).toBe(deck + 2);
+  });
+
   it('is a no-op with an empty damage pool', () => {
     const s = freshGame();
     const h = heroOf(s);
@@ -320,9 +332,22 @@ describe('atom: healPer', () => {
     const wis = statValue(s, cat, h.id, 'wisdom');
     h.damagePool = Array.from({ length: wis + 3 }, (_, i) => 'd' + i);
     const deck = h.deck.length;
-    applyAtom(s, cat, h.id, { op: 'healPer', per: 'wisdom' });
+    applyAtom(s, cat, h.id, { op: 'healPer', per: 'wisdom', shuffleRest: true });
     expect(h.damagePool.length).toBe(3);
     expect(h.deck.length).toBe(deck + wis);
+  });
+
+  it('without shuffleRest the cards stop in the rest pool', () => {
+    const s = freshGame();
+    const h = heroOf(s);
+    h.statBonus = { ...(h.statBonus ?? {}), fortitude: 2 };
+    const fort = statValue(s, cat, h.id, 'fortitude');
+    h.damagePool = Array.from({ length: fort + 1 }, (_, i) => 'd' + i);
+    h.discard = [];
+    const deck = h.deck.length;
+    applyAtom(s, cat, h.id, { op: 'healPer', per: 'fortitude' });
+    expect(h.discard.length).toBe(fort);
+    expect(h.deck.length).toBe(deck);
   });
 
   it('never heals more cards than the damage pool holds', () => {
@@ -331,7 +356,7 @@ describe('atom: healPer', () => {
     h.statBonus = { ...(h.statBonus ?? {}), wisdom: 5 };
     h.damagePool = ['d1'];
     const deck = h.deck.length;
-    applyAtom(s, cat, h.id, { op: 'healPer', per: 'wisdom' });
+    applyAtom(s, cat, h.id, { op: 'healPer', per: 'wisdom', shuffleRest: true });
     expect(h.damagePool.length).toBe(0);
     expect(h.deck.length).toBe(deck + 1);
   });

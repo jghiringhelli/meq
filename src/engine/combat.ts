@@ -10,6 +10,7 @@ import { shuffle, nextInt } from './rng';
 import { clone, moveHero, defeatHero, grantTraining } from './mechanics';
 import { log } from './log';
 import { requestChoice } from './choices';
+import { adjacentLocations } from './sauronPlay';
 import { resolveBout } from './effects';
 import { chooseMonsterCard } from './ai';
 import { statValue, stepResolveTree, bestTreeOption, drainEventTreeQueue } from './encounter';
@@ -290,6 +291,14 @@ function owePlacement(s: GameState, cat: Catalog, n: number, note: string): void
  *  then continue with the next round's card choice. */
 function resumeAfterBout(s: GameState, cat: Catalog): GameState {
   const pc = s.pendingCombat!;
+  if (pc.declarePending) {
+    const seat = s.heroes.find((h) => h.id === pc.attacker.refId)?.seat ?? 0;
+    return requestChoice(s, {
+      id: `combat-declare-${pc.round}`, seat, kind: 'combat-declare',
+      prompt: 'Declare a card type: next round, the foe\'s card is canceled unless it matches.',
+      options: [{ id: 'ranged', label: 'Ranged' }, { id: 'melee', label: 'Melee' }],
+    });
+  }
   if (pc.mayDraw) {
     return requestChoice(s, {
       id: `combat-draw-${pc.round}`, seat: 'sauron', kind: 'combat-sauron-draw',
@@ -299,6 +308,17 @@ function resumeAfterBout(s: GameState, cat: Catalog): GameState {
   }
   if (s.sauronCombatInfluence) return s; // paused until Sauron places it
   return queueCombatChoice(s, cat);
+}
+
+/** Record the type declared with Heightened Senses / Outmaneuver. */
+export function resolveDeclareChoice(state: GameState, cat: Catalog, optionId: string): GameState {
+  const s = clone(state);
+  const pc = s.pendingCombat!;
+  pc.declarePending = false;
+  const declared: CombatType = optionId === 'ranged' ? 'ranged' : 'melee';
+  (pc.carry ??= { attacker: [], defender: [] }).attacker.push({ cancelOppUnlessType: declared });
+  log(s, 'combat', pc.attacker.refId, `${pc.attacker.name} declares ${declared}`);
+  return resumeAfterBout(s, cat);
 }
 
 /** Answer the optional Bloodfury draw. */
@@ -555,8 +575,8 @@ function runBout(s: GameState, cat: Catalog): GameState {
   // opponent's card unless it matches. Declared as the type the opponent just
   // played (predicting a repeat), defaulting to melee (see combat-declaration todo).
   if (aCard && !out.attacker.canceled && (aCard.effectKey === 'heightened_senses' || aCard.effectKey === 'outmaneuver')) {
-    const declared = (pc.lastType.defender as CombatType) ?? 'melee';
-    pc.carry.attacker.push({ cancelOppUnlessType: declared });
+    if (s.humanSide === 'Hero') pc.declarePending = true; // the player declares the type
+    else pc.carry.attacker.push({ cancelOppUnlessType: (pc.lastType.defender as CombatType) ?? 'melee' });
   }
 
   // discard the revealed cards into each stack; combatants do NOT redraw — they
@@ -567,6 +587,16 @@ function runBout(s: GameState, cat: Catalog): GameState {
   if (aCard) (pc.stack ??= { attacker: [], defender: [] }).attacker.push(aCard.id);
   if (dCard) (pc.stack ??= { attacker: [], defender: [] }).defender.push(dCard.id);
   pc.reveal = {};
+
+  // Strategize: the opponent must tell how many Ranged and Melee cards are in
+  // his hand (counted after this round's card left it).
+  pc.intel = {};
+  const handCount = (c: Combatant) => {
+    const n = (t: string) => c.hand.filter((id) => cat.combatCards[id]?.type === t).length;
+    return `${c.name}'s hand: ${n('ranged')} ranged, ${n('melee')} melee`;
+  };
+  if (aCard?.effectKey === 'reveal_opp_hand' && !out.attacker.canceled) pc.intel.attacker = handCount(pc.defender);
+  if (dCard?.effectKey === 'reveal_opp_hand' && !out.defender.canceled) pc.intel.defender = handCount(pc.attacker);
 
   // Endure: if the opponent is defeated this round, shuffle your rest pool and
   // combat stack back into your life pool (a big recovery, hero only).
@@ -675,8 +705,17 @@ function endCombat(s: GameState, cat: Catalog, result: 'attacker' | 'defender' |
     // card) the hero slips to an adjacent location; on a standoff (both
     // exhausted) he stays put. The monster remains on the map and the battle ends.
     if (result === 'escape') {
-      const adj = firstAdjacent(cat, hero.location);
-      if (adj) moveHero(s, hero.id, adj);
+      const adjs = adjacentLocations(cat, hero.location);
+      if (s.humanSide === 'Hero' && adjs.length > 1) {
+        requestChoice(s, {
+          id: `escape-move-${hero.id}`, seat: hero.seat, kind: 'escape-move',
+          prompt: `${hero.id} breaks off the battle — move to which adjacent location?`,
+          options: adjs.map((l) => ({ id: l, label: cat.locations[l]?.name ?? l })),
+        });
+      } else {
+        const adj = adjs[0] ?? firstAdjacent(cat, hero.location);
+        if (adj) moveHero(s, hero.id, adj);
+      }
     }
     // Undefeated monster/minion: Sauron places influence equal to his
     // combatant's wisdom in extension of a Shadow Stronghold (rulebook p.30).

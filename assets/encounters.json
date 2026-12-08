@@ -806,10 +806,50 @@
               "k": "choice",
               "prompt": "Choose which attribute to raise",
               "options": [
-                { "label": "Fortitude", "eff": { "k": "op", "atom": { "op": "gainStat", "stat": "fortitude", "n": 1 } } },
-                { "label": "Strength", "eff": { "k": "op", "atom": { "op": "gainStat", "stat": "strength", "n": 1 } } },
-                { "label": "Agility", "eff": { "k": "op", "atom": { "op": "gainStat", "stat": "agility", "n": 1 } } },
-                { "label": "Wisdom", "eff": { "k": "op", "atom": { "op": "gainStat", "stat": "wisdom", "n": 1 } } }
+                {
+                  "label": "Fortitude",
+                  "eff": {
+                    "k": "op",
+                    "atom": {
+                      "op": "gainStat",
+                      "stat": "fortitude",
+                      "n": 1
+                    }
+                  }
+                },
+                {
+                  "label": "Strength",
+                  "eff": {
+                    "k": "op",
+                    "atom": {
+                      "op": "gainStat",
+                      "stat": "strength",
+                      "n": 1
+                    }
+                  }
+                },
+                {
+                  "label": "Agility",
+                  "eff": {
+                    "k": "op",
+                    "atom": {
+                      "op": "gainStat",
+                      "stat": "agility",
+                      "n": 1
+                    }
+                  }
+                },
+                {
+                  "label": "Wisdom",
+                  "eff": {
+                    "k": "op",
+                    "atom": {
+                      "op": "gainStat",
+                      "stat": "wisdom",
+                      "n": 1
+                    }
+                  }
+                }
               ]
             }
           }
@@ -1763,7 +1803,8 @@
             "eff": {
               "k": "op",
               "atom": {
-                "op": "heal"
+                "op": "heal",
+                "scope": "rest"
               }
             }
           },
@@ -2323,7 +2364,8 @@
         "k": "op",
         "atom": {
           "op": "healPer",
-          "per": "wisdom"
+          "per": "wisdom",
+          "shuffleRest": true
         }
       },
       "partial": false
@@ -2511,7 +2553,8 @@
               {
                 "k": "op",
                 "atom": {
-                  "op": "heal"
+                  "op": "heal",
+                  "scope": "rest"
                 }
               }
             ]
@@ -2651,7 +2694,8 @@
             "eff": {
               "k": "op",
               "atom": {
-                "op": "heal"
+                "op": "heal",
+                "scope": "rest"
               }
             }
           },
@@ -2961,7 +3005,8 @@
         "k": "op",
         "atom": {
           "op": "healPer",
-          "per": "wisdom"
+          "per": "wisdom",
+          "shuffleRest": true
         }
       },
       "partial": false
@@ -3591,7 +3636,8 @@
         "k": "op",
         "atom": {
           "op": "healPer",
-          "per": "wisdom"
+          "per": "wisdom",
+          "shuffleRest": true
         }
       },
       "partial": false
@@ -4147,7 +4193,8 @@
             "eff": {
               "k": "op",
               "atom": {
-                "op": "heal"
+                "op": "heal",
+                "scope": "rest"
               }
             }
           },

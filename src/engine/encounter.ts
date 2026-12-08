@@ -17,7 +17,7 @@ import type {
 import { STORY_FINALE } from './types';
 import { placeCharacterUnique } from './characters';
 import { clamp, grantTraining, raiseAttribute, bestStatToRaise, clone, defeatHero, gameStage } from './mechanics';
-import { dealHeroDamage, heroDefeated, healHero, healHeroBy, handIntoLife } from './heroLife';
+import { dealHeroDamage, heroDefeated, recoverHero, syncLife, handIntoLife } from './heroLife';
 import { log } from './log';
 import { addCardInfluence, removeInfluenceAt, subRegionInfluenceTotal, influenceAt, isHaven, monsterPlaceable, graphDistance } from './influence';
 import { adjacentLocations, reserveMinions } from './sauronPlay';
@@ -384,7 +384,8 @@ export function planEncounter(
             options: options.map((o) => ({
               label: o.label,
               enabled: canAfford(s, cat, heroId, o.cost)
-                && (o.eff.k !== 'op' || canAfford(s, cat, heroId, o.eff.atom)),
+                && (o.eff.k !== 'op' || canAfford(s, cat, heroId, o.eff.atom))
+                && (o.eff.k !== 'seq' || o.eff.steps[0]?.k !== 'op' || canAfford(s, cat, heroId, o.eff.steps[0].atom)),
             })),
           };
           return;
@@ -513,11 +514,25 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
       if (heroDefeated(hero)) defeatHero(s, cat, hero);
       return `${dmg} damage (${atom.n}×${per} corruption)`;
     }
-    case 'heal': { healHero(s, hero); return 'healed (damage pool → life pool)'; }
+    case 'heal': {
+      if (atom.scope === 'rest') {
+        const n = hero.discard.length;
+        hero.deck.push(...shuffle(s, hero.discard.splice(0)));
+        syncLife(hero);
+        return `rest pool (${n}) shuffled into life pool`;
+      }
+      recoverHero(s, hero);
+      return 'rest + damage pools shuffled into life pool';
+    }
     case 'healPer': {
       const n = statValue(s, cat, heroId, atom.per);
-      const k = healHeroBy(s, hero, n);
-      return `healed ${k} card(s) (${atom.per})`;
+      const k = Math.min(Math.max(0, n), hero.damagePool.length);
+      hero.discard.push(...hero.damagePool.splice(0, k));
+      if (atom.shuffleRest) {
+        hero.deck.push(...shuffle(s, hero.discard.splice(0)));
+        syncLife(hero);
+      }
+      return `${k} card(s) moved from damage to rest pool (${atom.per})${atom.shuffleRest ? ', rest shuffled into life' : ''}`;
     }
     case 'training': grantTraining(s, cat, hero, atom.n); return `+${atom.n} training`;
     case 'gainItem': {
