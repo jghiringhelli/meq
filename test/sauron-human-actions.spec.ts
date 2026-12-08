@@ -110,6 +110,9 @@ describe('X-1 — human Sauron Action Step uses the Eye Action Tracks', () => {
     const moved = sauronMoveFigure(out, cat, 'minion', fig.id, fig.loc, to);
     expect(moved.sauronPending?.remaining).toBe(2); // one command spent, no new action
     expect(moved.sauronActionsLeft).toBe(2);
+    // the same figure cannot be moved again within this Command action
+    expect(moveTargets(moved, cat, 'minion', to, fig.id)).toEqual([]);
+    expect(sauronMoveFigure(moved, cat, 'minion', fig.id, to, moveTargets(out, cat, 'minion', to, fig.id)[0] ?? fig.loc)).toBe(moved);
   });
 
   it('exposes no "deploy minion" command (rulebook: minions enter only at their era)', () => {
