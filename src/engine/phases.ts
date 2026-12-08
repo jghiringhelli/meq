@@ -3,7 +3,7 @@
 import type { Catalog, GameState, HeroId, HeroState, LocationId, MonsterId, Terrain, EventCard, Side, CardId, Plot } from './types';
 import { placeCharacterUnique, removeCharacter } from './characters';
 import { STORY_FINALE, SHADOW_FALLS } from './types';
-import { clone, legalMoves, findMovementCard, discardFromHand, validateMovePayment, ambushPending, advanceLeftmostMarker, gameStage, grantTraining, havenLockedByPlot } from './mechanics';
+import { forcedFoePresent, clone, legalMoves, findMovementCard, discardFromHand, validateMovePayment, ambushPending, advanceLeftmostMarker, gameStage, grantTraining, havenLockedByPlot } from './mechanics';
 import { HERO_ACTIONS, deployMinion } from './setup';
 import { drawFromLifePool, restHero, healHero, prepareHeroForFinale } from './heroLife';
 import { log } from './log';
@@ -277,7 +277,7 @@ export function engageableMonsters(state: GameState, heroId: HeroId): MonsterId[
   // Already fought here since entering: only a card-forced foe can still be engaged.
   if (hero.ambushFoughtAt === hero.location) {
     const forced = hero.forcedFoe;
-    return forced && state.map.monstersAt[hero.location]?.includes(forced) ? [forced] : [];
+    return forced && forcedFoePresent(state, hero) ? [forced as MonsterId] : [];
   }
   const monsters = (state.map.monstersAt[hero.location] ?? []).filter((m): m is MonsterId => m != null);
   const minions = (state.map.minionsAt?.[hero.location] ?? []).filter((m): m is MonsterId => m != null);

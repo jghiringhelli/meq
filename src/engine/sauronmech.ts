@@ -3,7 +3,7 @@
 // the Lidless Eye loop so hoarded influence and board pressure actually convert
 // into progress on the dark story track.
 import type { Catalog, GameState, HeroId, HeroState, LocationId, CardId, Plot, ShadowCard, StoryMarkerColor, SauronDoctrine } from './types';
-import { autoResolveTree, stepResolveTree, treeActor, treeActorIsHuman, statValue } from './encounter';
+import { autoResolveTree, stepResolveTree, treeActor, treeActorIsHuman, statValue, drainEventTreeQueue } from './encounter';
 import { influenceAt, plotMakesPerilous } from './influence';
 import { plotPlacement } from './plotReqs';
 import { shuffle, nextInt } from './rng';
@@ -11,6 +11,7 @@ import { keyedShuffle } from 'boardgame-kit/deck';
 import { corruptionPerilBonus, corruptionSauronShadowRedraw } from './corruption';
 import { locByName } from './quests';
 import { log } from './log';
+import { requestChoice } from './choices';
 
 type Logger = ((msg: string) => void) | undefined;
 const num = (v: number | string): number => (typeof v === 'number' ? v : Number(v) || 0);
@@ -142,7 +143,7 @@ function pickWorstPeril(cat: Catalog, applicable: CardId[]): CardId | null {
   const score = (id: CardId): number => {
     const t = JSON.stringify(cat.perils[id]?.tree ?? {});
     const dmg = [...t.matchAll(/"op":"damage","n":(\d+)/g)].reduce((m, x) => Math.max(m, Number(x[1])), 0);
-    const combat = /"op":"forceCombat"/.test(t) ? 6 : 0;
+    const combat = /"op":"(forceCombat|forceMinion)"/.test(t) ? 6 : 0;
     const corr = /"op":"gainCorruption"/.test(t) ? 3 : 0;
     return dmg + combat + corr;
   };
@@ -334,16 +335,13 @@ export function applyPlotCard(s: GameState, cat: Catalog, p: Plot, paidCost: num
     const pool = [...(s.sauron.plotDiscard ?? []), ...(s.sauron.plotDeck ?? [])]
       .filter((id) => id !== p.id && cat.plots.find((x) => x.id === id)?.gollum);
     pool.sort((a, b) => (cat.plots.find((x) => x.id === b)?.advance ?? 0) - (cat.plots.find((x) => x.id === a)?.advance ?? 0));
-    const pick = pool[0];
-    if (pick) {
-      for (const k of ['plotDiscard', 'plotDeck'] as const) {
-        const arr = s.sauron[k];
-        const i = arr?.indexOf(pick) ?? -1;
-        if (arr && i >= 0) { arr.splice(i, 1); break; }
-      }
-      (s.sauron.plotHand ??= []).push(pick);
-      log?.(`  ${p.name} retrieves ${cat.plots.find((x) => x.id === pick)?.name} into Sauron's hand`);
-    }
+    if (!sauronAuto(s) && pool.length > 1) {
+      requestChoice(s, {
+        id: 'gollum-retrieve', seat: 'sauron', kind: 'gollum-retrieve',
+        prompt: `${p.name}: retrieve which Gollum plot from your deck or discard pile?`,
+        options: pool.map((id) => ({ id, label: cat.plots.find((x) => x.id === id)?.name ?? id })),
+      });
+    } else if (pool[0]) retrieveGollumPlot(s, cat, pool[0], log);
   }
 
   // Urgent Summons: characters on its location return to the Favor and Character pool.
@@ -351,6 +349,17 @@ export function applyPlotCard(s: GameState, cat: Catalog, p: Plot, paidCost: num
     delete s.map.charactersAt[location as string];
     log?.(`  ${p.name} returns the characters at ${location} to the pool`);
   }
+}
+
+/** Move a Gollum plot from the deck or discard pile into Sauron's hand. */
+export function retrieveGollumPlot(s: GameState, cat: Catalog, pick: string, log?: Logger): void {
+  for (const k of ['plotDiscard', 'plotDeck'] as const) {
+    const arr = s.sauron[k];
+    const i = arr?.indexOf(pick) ?? -1;
+    if (arr && i >= 0) { arr.splice(i, 1); break; }
+  }
+  (s.sauron.plotHand ??= []).push(pick);
+  log?.(`  retrieves ${cat.plots.find((x) => x.id === pick)?.name} into Sauron's hand`);
 }
 
 /** Rate a Plot: its marker advance is the payoff; cost is a mild drag. */
@@ -508,6 +517,18 @@ export function playSpecificShadow(
     });
   } else {
     autoResolveTree(s, cat, target.id, card.tree, `shadow ${card.name}`, actor);
+  }
+  // "Each hero …" cards (Storms of Mordor) hit every other active hero too.
+  if (/^each hero\b/i.test(card.effect)) {
+    const others = s.heroes.filter((h) => h.status === 'active' && h.id !== target.id);
+    if (treeActorIsHuman(s, actor)) {
+      if (others.length) {
+        (s.eventTreeQueue ||= []).push({ cardId: cid, name: card.name, tree: card.tree, heroIds: others.map((h) => h.id), sourceKind: 'shadow' });
+        if (!s.pendingTree) drainEventTreeQueue(s, cat);
+      }
+    } else {
+      for (const h of others) autoResolveTree(s, cat, h.id, card.tree, `shadow ${card.name}`, actor);
+    }
   }
   s.shadowPlayedThisHeroTurn = true;
   // Elven Cloak: "After Sauron plays a Shadow card on your turn, discard 1

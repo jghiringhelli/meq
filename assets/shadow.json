@@ -322,7 +322,8 @@
               "k": "op",
               "atom": {
                 "op": "spawnMonster",
-                "n": 2
+                "n": 2,
+                "scope": "normal"
               }
             }
           }
@@ -385,13 +386,7 @@
           {
             "k": "if",
             "cond": {
-              "cmp": "ge",
-              "left": {
-                "count": "corruptionOnHero"
-              },
-              "right": {
-                "stat": "wisdom"
-              }
+              "cmp": "anyHeroCorruptionGeWisdom"
             },
             "then": {
               "k": "op",

@@ -174,6 +174,12 @@ function forceCond(s: S, heroId: HeroId, c: Cond, want: boolean): boolean {
     if (want) h.corruption = 0; else h.corruption = Math.max(1, h.corruption);
     return true;
   }
+  if (c.cmp === 'anyHeroCorruptionGeWisdom') {
+    const wis = cat.heroes[heroId].wisdom + (h.statBonus?.wisdom ?? 0);
+    h.corruptionCards = want ? Array(wis).fill('x') : [];
+    h.corruption = want ? wis : 0;
+    return true;
+  }
   if (c.cmp === 'yellowClosest') {
     const st = (s.story.sauron ||= { yellow: 0, red: 0, black: 0 });
     if (want) { st.yellow = 0; } else { st.yellow = 2; st.red = 0; }

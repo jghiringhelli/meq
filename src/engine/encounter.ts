@@ -19,11 +19,12 @@ import { placeCharacterUnique } from './characters';
 import { clamp, grantTraining, raiseAttribute, bestStatToRaise, clone, defeatHero, gameStage } from './mechanics';
 import { dealHeroDamage, heroDefeated, healHero, healHeroBy, handIntoLife } from './heroLife';
 import { log } from './log';
-import { addCardInfluence, removeInfluenceAt, subRegionInfluenceTotal, influenceAt, isHaven } from './influence';
-import { adjacentLocations } from './sauronPlay';
+import { addCardInfluence, removeInfluenceAt, subRegionInfluenceTotal, influenceAt, isHaven, monsterPlaceable, graphDistance } from './influence';
+import { adjacentLocations, reserveMinions } from './sauronPlay';
+import { drawMonsterToken } from './ai';
 import { drawPlots, drawShadow } from './sauronmech';
 import { placeFavorToken } from './economy';
-import { nextInt } from './rng';
+import { nextInt, shuffle } from './rng';
 import {
   gainCorruption as gainCorruptionCards,
   discardCorruption as discardCorruptionCards,
@@ -115,6 +116,9 @@ export function evalMetric(s: GameState, cat: Catalog, heroId: HeroId, m: Metric
 export function evalCond(s: GameState, cat: Catalog, heroId: HeroId, c: Cond): boolean {
   if (c.cmp === 'always') return true;
   if (c.cmp === 'noCorruption') return (s.heroes.find((x) => x.id === heroId)?.corruption ?? 0) === 0;
+  if (c.cmp === 'anyHeroCorruptionGeWisdom') {
+    return s.heroes.some((h) => h.corruption >= (cat.heroes[h.id].wisdom + (h.statBonus?.wisdom ?? 0)));
+  }
   if (c.cmp === 'yellowClosest') {
     const st = s.story.sauron ?? { yellow: 0, red: 0, black: 0 };
     return st.yellow <= st.red && st.yellow <= st.black;
@@ -204,12 +208,18 @@ export function planEncounter(
     };
     switch (atom.op) {
       case 'discardHand': {
+        const corr = atom.perCorruption ? hero.corruptionCards.length : 0;
+        // Storms of Mordor: the hero CHOOSES the cards that bring him down to the hand size; the
+        // Corruption penalty is then taken at random.
+        const split = atom.toHand !== undefined && corr > 0;
         let want = atom.n ?? 0;
         if (atom.toHand !== undefined) want += Math.max(0, hero.hand.length - atom.toHand);
-        if (atom.perCorruption) want += hero.corruptionCards.length;
+        if (atom.perCorruption && !split) want += corr;
         if (want <= 0 || want >= hero.hand.length) return null;
         const power = (id: string) => (cat.combatCards[id]?.attack ?? 0) + (cat.combatCards[id]?.defense ?? 0);
-        return pickMany(want, [...hero.hand].sort((a, b) => power(a) - power(b)), 'a card', (id) => cat.combatCards[id]?.name ?? id, (id) => ({ op: 'discardCardId', id }));
+        const picked = pickMany(want, [...hero.hand].sort((a, b) => power(a) - power(b)), 'a card', (id) => cat.combatCards[id]?.name ?? id, (id) => ({ op: 'discardCardId', id }));
+        if (picked === 'pending' || !split) return picked;
+        return [...picked, { op: 'discardHand', n: corr, random: true }];
       }
       case 'discardItem': {
         if (atom.n <= 0 || atom.n >= hero.items.length) return null;
@@ -618,10 +628,26 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
       // An Evil Fog / the Storms follow-up). All additive, clamped to the hand.
       let want = atom.n ?? 0;
       if (atom.toHand !== undefined) want += Math.max(0, hero.hand.length - atom.toHand);
-      if (atom.perCorruption) want += hero.corruptionCards.length;
+      const corr = atom.perCorruption ? hero.corruptionCards.length : 0;
+      const split = atom.toHand !== undefined && corr > 0;
+      if (atom.perCorruption && !split) want += corr;
+      if (atom.random) {
+        const bag = shuffle(s, [...hero.hand]);
+        const gone = bag.slice(0, Math.min(want, bag.length));
+        for (const id of gone) hero.hand.splice(hero.hand.indexOf(id), 1);
+        hero.discard.push(...gone);
+        return `discard ${gone.length} random card(s)`;
+      }
       const n = Math.min(want, hero.hand.length);
       const moved = hero.hand.splice(0, n);
       hero.discard.push(...moved);
+      if (split) {
+        const bag = shuffle(s, [...hero.hand]);
+        const gone = bag.slice(0, Math.min(corr, bag.length));
+        for (const id of gone) hero.hand.splice(hero.hand.indexOf(id), 1);
+        hero.discard.push(...gone);
+        return `discard ${n} chosen + ${gone.length} random card(s)`;
+      }
       return `discard ${n} card(s)`;
     }
     case 'discardCardId': {
@@ -642,7 +668,56 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
       const bits = [atom.favor ? `${atom.favor} favor` : '', atom.training ? `${atom.training} training` : ''].filter(Boolean);
       return `reward on defeating the foe: ${bits.join(' + ')}`;
     }
+    case 'forceMinion': {
+      const here = s.map.minionsAt?.[hero.location] ?? [];
+      let mid: string | undefined = here[0];
+      if (!mid) {
+        const defeated = new Set(s.map.minionDefeated ?? []);
+        mid = reserveMinions(s, cat).find((id) => !defeated.has(id) && !cat.minions[id].finale && !(s.map.minionReturnPending ?? []).includes(id));
+        if (mid) (s.map.minionsAt ||= {})[hero.location] = [...here, mid];
+      }
+      if (!mid) return 'no minion available';
+      hero.forcedFoe = mid;
+      return `${cat.minions[mid].name} must be fought now`;
+    }
+    case 'commandMinionToHero': {
+      const all = Object.entries(s.map.minionsAt ?? {}).flatMap(([loc, ids]) => ids.map((id) => ({ id, loc })));
+      if (!all.length) return 'no minion on the board to command';
+      all.sort((a, b) => graphDistance(cat, a.loc, hero.location) - graphDistance(cat, b.loc, hero.location));
+      const pick = all[0];
+      if (pick.loc === hero.location) { hero.forcedFoe = pick.id; return `${cat.minions[pick.id].name} is already here and attacks`; }
+      const steps = (cat.minions[pick.id]?.effectKey === 'minion-double-move' || cat.minions[pick.id]?.effectKey === 'minion-return-morgul') ? 2 : 1;
+      let loc = pick.loc;
+      for (let i = 0; i < steps && loc !== hero.location; i++) {
+        loc = adjacentLocations(cat, loc).sort((a, b) => graphDistance(cat, a, hero.location) - graphDistance(cat, b, hero.location))[0] ?? loc;
+      }
+      const from = s.map.minionsAt![pick.loc];
+      from.splice(from.indexOf(pick.id), 1);
+      (s.map.minionsAt![loc] ||= []).push(pick.id);
+      if (loc === hero.location) { hero.forcedFoe = pick.id; return `${cat.minions[pick.id].name} moves in and attacks`; }
+      return `${cat.minions[pick.id].name} advances toward the hero`;
+    }
     case 'spawnMonster': {
+      if (atom.scope) {
+        // Normal placement: a token from the region's pile onto an influenced, hero-free location
+        // (or within 1 space of the Black Serpent); nearest to the hero first.
+        const here = cat.locations[hero.location];
+        let placed = 0;
+        for (let i = 0; i < atom.n; i++) {
+          const targets = (Object.keys(cat.locations) as string[]).filter((l) =>
+            l !== hero.location && monsterPlaceable(s, l, cat)
+            && (atom.scope !== 'heroRegion' || cat.locations[l].regionColor === here?.regionColor));
+          if (!targets.length) break;
+          targets.sort((a, b) => graphDistance(cat, a, hero.location) - graphDistance(cat, b, hero.location));
+          const loc = targets[0];
+          const token = drawMonsterToken(s, cat, cat.locations[loc].regionId);
+          if (token === null) break;
+          if (token === 'blank') (s.map.rumorsAt ||= {})[loc] = (s.map.rumorsAt[loc] ?? 0) + 1;
+          else (s.map.monstersAt[loc] ||= []).push(token);
+          placed++;
+        }
+        return placed ? `place ${placed} face-down monster token(s)` : 'no legal place for a monster token';
+      }
       const ids = Object.keys(cat.monsters);
       if (!ids.length) return '';
       let placed = 0;
@@ -720,7 +795,14 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
       (hero.combatMods ||= []).push({ stat: atom.stat, n: amount });
       return `${amount >= 0 ? '+' : ''}${amount} ${atom.stat} (combat)`;
     }
-    case 'restrictMovement': { hero.moveRestriction = atom.n; return `movement capped to ${atom.n}`; }
+    case 'restrictMovement': {
+      // Played at the start of the hero's turn (Winter Storm), the cap hits THIS turn's
+      // Travel step; resolved from an Encounter at turn end it hits the next turn's.
+      if (s.phase === 'HeroActions' && !hero.encounterStepDone && !hero.hasMovedThisTurn && !(hero.travelStepsThisTurn ?? 0)) {
+        hero.turnTravelCap = Math.min(hero.turnTravelCap ?? atom.n, atom.n);
+      } else hero.moveRestriction = atom.n;
+      return `movement capped to ${atom.n}`;
+    }
     case 'forcePeril': {
       // "Treated as if perilous until the end of the hero's turn": no influence is
       // placed; the hero's Encounter Step at this location is skipped instead.
@@ -1017,7 +1099,7 @@ export function drainEventTreeQueue(s: GameState, cat: Catalog): void {
     const heroId = head.heroIds.shift();
     if (!heroId) { q.shift(); continue; }
     stepResolveTree(s, cat, head.tree, {
-      sourceKind: 'event', cardId: head.cardId, source: `event ${head.name}`, heroId, actor: 'hero',
+      sourceKind: head.sourceKind ?? 'event', cardId: head.cardId, source: `${head.sourceKind ?? 'event'} ${head.name}`, heroId, actor: 'hero',
     });
   }
   if (q && !q.length) s.eventTreeQueue = undefined;

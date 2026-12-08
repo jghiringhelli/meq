@@ -125,9 +125,14 @@ export function bestStatToRaise(hero: HeroState): 'fortitude' | 'strength' | 'ag
 /** Ambush (hero turn, step 2): a monster or minion at the hero's location forces
  *  combat before the hero may Travel (Move/Explore). Returns true while a foe is
  *  present and the hero must engage it first. */
+/** A card-forced foe (monster token or minion) still standing at the hero's location. */
+export function forcedFoePresent(state: GameState, hero: HeroState): boolean {
+  const f = hero.forcedFoe;
+  return !!f && ((state.map.monstersAt[hero.location]?.includes(f as never) ?? false) || (state.map.minionsAt?.[hero.location]?.includes(f) ?? false));
+}
 export function ambushPending(state: GameState, hero: HeroState, cat?: Catalog): boolean {
   // A forced foe (Flocks of Crebain) must be fought even though the normal Ambush is skipped.
-  if (hero.forcedFoe && state.map.monstersAt[hero.location]?.includes(hero.forcedFoe)) return true;
+  if (forcedFoePresent(state, hero)) return true;
   if (hero.skipAmbush) return false;
   if (hero.ambushFoughtAt === hero.location) return false;
   // M3: if Sauron chose Peril (not combat) when the hero entered this location

@@ -616,6 +616,24 @@ describe('atom: spawnMonster / forceCombat / clearMonstersAt / discardMonsterTok
     expect(s.map.monstersAt[h.location]).toEqual([]);
   });
 
+  it('forceMinion makes a minion at the hero location the forced foe', () => {
+    const s = freshGame();
+    const h = heroOf(s);
+    (s.map.minionsAt ||= {})[h.location] = ['minion-gothmog'];
+    expect(applyAtom(s, cat, h.id, { op: 'forceMinion' })).toContain('must be fought');
+    expect(h.forcedFoe).toBe('minion-gothmog');
+  });
+
+  it('commandMinionToHero moves the nearest minion toward the hero', () => {
+    const s = freshGame();
+    const h = heroOf(s);
+    s.map.minionsAt = { [h.location]: [], 'mordor': [] } as never;
+    const far = Object.keys(cat.locations).find((l) => l !== h.location)!;
+    s.map.minionsAt![far] = ['minion-black-serpent'];
+    const out = applyAtom(s, cat, h.id, { op: 'commandMinionToHero' });
+    expect(out).toContain('Black Serpent');
+  });
+
   it('clearMonstersAt empties a named location', () => {
     const s = freshGame();
     s.map.monstersAt['bree'] = [someMonsterId, someMonsterId];
@@ -1211,7 +1229,7 @@ describe('meta: op coverage', () => {
     'sauronMoveCharacter', 'reviveRelocateMinion', 'explore', 'reusable',
     'sauronDrawShadow', 'counterPlot', 'healPer', 'clearAdjacent', 'handToLife', 'placeFavorToken',
     'combatReward', 'redeemGrace', 'removeCharacter', 'damageMinion', 'bankFavor',
-    'discardCardId',
+    'discardCardId', 'forceMinion', 'commandMinionToHero',
   ]);
 
   it('every op used in the catalog has a focused behavioural test', () => {

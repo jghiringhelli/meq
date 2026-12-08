@@ -274,8 +274,7 @@
           {
             "k": "op",
             "atom": {
-              "op": "spawnMonster",
-              "n": 1
+              "op": "forceMinion"
             }
           },
           {
@@ -482,7 +481,8 @@
             "k": "op",
             "atom": {
               "op": "spawnMonster",
-              "n": 1
+              "n": 1,
+              "scope": "heroRegion"
             }
           }
         ]
@@ -515,8 +515,7 @@
                 "eff": {
                   "k": "op",
                   "atom": {
-                    "op": "spawnMonster",
-                    "n": 1
+                    "op": "commandMinionToHero"
                   }
                 }
               },
