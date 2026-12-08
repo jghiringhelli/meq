@@ -1214,7 +1214,10 @@ function stepNearestFigureToward(
     cur = step;
     moved = true;
   }
-  if (moved) log(s, 'sauron-ai', 'Sauron', `command: moves figure to ${cur}`);
+  if (moved) {
+    const names = at[cur].map((id) => cat.minions[id]?.name ?? cat.monsters[id]?.name ?? id).join(', ');
+    log(s, 'sauron-ai', 'Sauron', `command: moves ${names} from ${cat.locations[best.loc]?.name ?? best.loc} to ${cat.locations[cur]?.name ?? cur}`);
+  }
   return moved;
 }
 

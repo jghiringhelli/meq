@@ -1073,7 +1073,11 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
 export function applyAtoms(s: GameState, cat: Catalog, heroId: HeroId, atoms: Atom[], source: string): void {
   const tags: string[] = [];
   for (const a of atoms) { const t = applyAtom(s, cat, heroId, a); if (t) tags.push(t); }
-  if (tags.length) log(s, 'effect', heroId, `${source}: ${tags.join(', ')}`);
+  const h = s.heroes.find((x) => x.id === heroId);
+  const who = cat.heroes[heroId]?.name ?? heroId;
+  const held = (h?.corruptionCards ?? []).map((c) => cat.corruption[c]?.name ?? c);
+  const after = h ? ` — ${who} now: favor ${h.favor}, life ${h.life}, corruption ${held.length ? held.join(', ') : 'none'}` : '';
+  if (tags.length) log(s, 'effect', heroId, `${source}: ${tags.join(', ')}${after}`);
   else log(s, 'effect', heroId, `${source}: (no effect)`);
 }
 
