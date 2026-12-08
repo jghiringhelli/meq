@@ -235,8 +235,10 @@ export type Atom =
   | { op: 'commandMinionToHero' }                // Sauron commands the nearest minion toward the hero; arriving forces a fight
   | { op: 'forceCombat'; monster: string }        // "must combat a Balrog"
   | { op: 'combatReward'; favor?: number; training?: number } // reward granted only on defeating the forced foe
-  | { op: 'placeInfluence'; where: 'region' | 'shadowPool' | 'location' | 'mordor' | 'shire'; n: number; location?: string; each?: boolean; spread?: number }
+  | { op: 'placeInfluence'; where: 'region' | 'shadowPool' | 'location' | 'mordor' | 'shire'; n: number; location?: string; each?: boolean; spread?: number; excludeHere?: boolean }
+  | { op: 'placeInfluenceAt'; location: string; n: number }                        // Sauron-chosen branch of placeInfluence
   | { op: 'spawnMonster'; n: number; scope?: 'heroRegion' | 'normal' }             // place N monster tokens near the hero
+  | { op: 'spawnMonsterAt'; location: string }                                      // Sauron-chosen branch of spawnMonster
   | { op: 'advanceMarker'; marker: 'yellow' | 'red' | 'black' | 'green'; n: number } // advance a named story marker n spaces (green = hero clock; n may be negative)
   | { op: 'combatStatMod'; stat: 'strength' | 'agility' | 'fortitude' | 'wisdom'; n: number; per?: 'corruptionOnHero' }
   | { op: 'restrictMovement'; n: number }         // cap the hero's next Travel step

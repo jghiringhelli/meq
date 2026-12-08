@@ -293,6 +293,31 @@ export function planEncounter(
         const d = sauronPick('Choose a Plot card to discard from your hand:', distinct.map((id) => cat.plots.find((p) => p.id === id)?.name ?? id));
         return d === null ? 'pending' : [{ op: 'discardPlotId', id: distinct[d] }];
       }
+      case 'spawnMonster': {
+        if (!atom.scope || !humanSauron) return null;
+        const region = heroRegion(s, cat, heroId);
+        const pool = (Object.keys(cat.locations) as string[]).filter((l) =>
+          l !== hero.location && monsterPlaceable(s, l, cat)
+          && (atom.scope !== 'heroRegion' || cat.locations[l].regionColor === region));
+        if (pool.length <= 1) return null;
+        for (let i = 0; i < atom.n && pool.length; i++) {
+          const d = sauronPick(`Place monster token ${i + 1} of ${atom.n} on which location?`, pool.map((l) => cat.locations[l]?.name ?? l));
+          if (d === null) return 'pending';
+          out.push({ op: 'spawnMonsterAt', location: pool[d] });
+          pool.splice(d, 1);
+        }
+        return out;
+      }
+      case 'placeInfluence': {
+        if (atom.where !== 'region' || atom.each || (atom.spread ?? 1) > 1 || !humanSauron) return null;
+        const region = heroRegion(s, cat, heroId);
+        const pool = Object.values(cat.locations)
+          .filter((l) => l.regionColor === region && !isHaven(cat, l.id) && !(atom.excludeHere && l.id === hero.location))
+          .map((l) => l.id);
+        if (pool.length <= 1) return null;
+        const d = sauronPick('Place influence on which location?', pool.map((l) => cat.locations[l]?.name ?? l));
+        return d === null ? 'pending' : [{ op: 'placeInfluenceAt', location: pool[d], n: atom.n }];
+      }
       default: return null;
     }
   }
@@ -795,9 +820,9 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
       // then any non-haven location of that region.
       let loc: string | undefined;
       const hereMatches = rgnId ? cat.locations[hero.location]?.regionId === rgnId : cat.locations[hero.location]?.regionColor === rgnColor;
-      if (hereMatches && !isHaven(cat, hero.location)) loc = hero.location;
-      else loc = Object.values(cat.locations).find((l) => (rgnId ? l.regionId === rgnId : l.regionColor === rgnColor) && l.kind === 'stronghold')?.id
-        ?? Object.values(cat.locations).find((l) => (rgnId ? l.regionId === rgnId : l.regionColor === rgnColor) && l.kind !== 'haven')?.id;
+      if (hereMatches && !isHaven(cat, hero.location) && !atom.excludeHere) loc = hero.location;
+      else loc = Object.values(cat.locations).find((l) => (rgnId ? l.regionId === rgnId : l.regionColor === rgnColor) && l.kind === 'stronghold' && !(atom.excludeHere && l.id === hero.location))?.id
+        ?? Object.values(cat.locations).find((l) => (rgnId ? l.regionId === rgnId : l.regionColor === rgnColor) && l.kind !== 'haven' && !(atom.excludeHere && l.id === hero.location))?.id;
       if (!loc) return '';
       const placed = addCardInfluence(s, cat, loc, atom.n);
       return placed > 0 ? `+${placed} influence on ${cat.locations[loc]?.name ?? loc}` : '';
@@ -977,6 +1002,17 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
       if (deck.length < 2) return '';
       deck.push(deck.shift()!);
       return 'top plot sent to the bottom';
+    }
+    case 'placeInfluenceAt': {
+      const placed = addCardInfluence(s, cat, atom.location, atom.n);
+      return placed > 0 ? `+${placed} influence on ${cat.locations[atom.location]?.name ?? atom.location}` : '';
+    }
+    case 'spawnMonsterAt': {
+      const token = drawMonsterToken(s, cat, cat.locations[atom.location].regionId);
+      if (token === null) return 'no monster token left';
+      if (token === 'blank') (s.map.rumorsAt ||= {})[atom.location] = (s.map.rumorsAt[atom.location] ?? 0) + 1;
+      else (s.map.monstersAt[atom.location] ||= []).push(token);
+      return 'place a face-down monster token';
     }
     case 'discardPlotId': {
       const hand = s.sauron.plotHand ?? [];

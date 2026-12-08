@@ -403,7 +403,7 @@ export default function App() {
           </svg>
           <div className="start-hero__content">
             <h1>Middle-earth Quest</h1>
-            <span className="subtitle">unofficial fan port — solo, hotseat &amp; online</span>
+            <span className="subtitle">unofficial fan port — solo &amp; online</span>
           </div>
         </div>
         <p className="fan-disclaimer">
