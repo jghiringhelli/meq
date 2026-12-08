@@ -7,6 +7,7 @@ import { STORY_FINALE, STAGE_SIZE } from './types';
 import { shuffle } from './rng';
 import { drawInto as kitDrawInto } from 'boardgame-kit/deck';
 import { log } from './log';
+import { requestChoice } from './choices';
 import { recoverHero } from './heroLife';
 import { corruptionRestDefeatSteps, corruptionTravelCap } from './corruption';
 import { influenceAt } from './influence';
@@ -279,7 +280,17 @@ export function gameStage(s: GameState): 1 | 2 | 3 {
 export function defeatHero(s: GameState, cat: Catalog, hero: HeroState): void {
   const steps = corruptionRestDefeatSteps(cat, hero);
   let moved: string | undefined;
-  for (let i = 0; i < steps; i++) moved = advanceLeftmostMarker(s) ?? moved;
+  const tied = leftmostTied(s);
+  if (s.humanSide === 'Hero' && tied.length > 1 && steps > 0 && !s.pendingChoice) {
+    // The hero chooses among tied leftmost markers (resolved by the marker-tie choice).
+    requestChoice(s, {
+      id: `marker-tie-${hero.id}-${steps}`, seat: hero.seat, kind: 'marker-tie',
+      prompt: "Defeat advances Sauron's leftmost marker — several are tied. Which one?",
+      options: tied.map((c) => ({ id: c, label: `${c[0].toUpperCase()}${c.slice(1)} marker` })),
+    });
+  } else {
+    for (let i = 0; i < steps; i++) moved = advanceLeftmostMarker(s) ?? moved;
+  }
   if (hero.favor > 0) hero.favor -= 1;
   else if (hero.items.length) hero.items.pop();
   const haven = nearestHaven(cat, hero.location, s);

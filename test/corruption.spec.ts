@@ -173,6 +173,7 @@ describe('ongoing effect: Despondent advances the marker twice on defeat', () =>
     h.corruptionCards = ['corr-despondent'];
     expect(corruptionRestDefeatSteps(cat, h)).toBe(2);
     const before = markerSum(s);
+    s.humanSide = 'Sauron' as never; // AI heroes auto-pick tied markers
     defeatHero(s, cat, h);
     expect(markerSum(s) - before).toBe(2);
   });
@@ -181,6 +182,7 @@ describe('ongoing effect: Despondent advances the marker twice on defeat', () =>
     const s = freshGame();
     const h = heroOf(s);
     const before = markerSum(s);
+    s.humanSide = 'Sauron' as never; // AI heroes auto-pick tied markers
     defeatHero(s, cat, h);
     expect(markerSum(s) - before).toBe(1);
   });
