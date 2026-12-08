@@ -77,6 +77,7 @@ interface Props {
 
 export default function HeroPanel({ state, cat, active, engageable, canExplore, ambush, onRest, onRestTrain, onEngage, onEndTurn, onExplore, econ }: Props) {
   const hero = state.heroes[state.activeHeroIndex];
+  const [confirmRest, setConfirmRest] = useState(false);
   const def = cat.heroes[hero.id];
   const fig = heroArt(hero.id).figure;
   const noAct = hero.actionsRemaining <= 0 || !!ambush;
@@ -213,8 +214,10 @@ export default function HeroPanel({ state, cat, active, engageable, canExplore, 
           ))}
           <button onClick={onExplore} disabled={!canExplore || noAct}
             title={noAct ? noActReason : !canExplore ? 'Nothing to explore here (no Encounter deck for this location, or already explored this turn)' : 'Draw Encounter cards from this location'}>Explore</button>
-          <button onClick={onRest} disabled={noAct || !canRestNow}
-            title={noAct ? noActReason : !canRestNow ? 'Rest is only possible once per turn and before you move' : 'Rest: heal and recover'}>Rest</button>
+          <button onClick={() => { if (confirmRest) { setConfirmRest(false); onRest(); } else setConfirmRest(true); }}
+            onBlur={() => setConfirmRest(false)} disabled={noAct || !canRestNow}
+            className={confirmRest ? 'confirm-rest' : undefined}
+            title={noAct ? noActReason : !canRestNow ? 'Rest is only possible once per turn and before you move' : 'Rest: heal and recover (asks to confirm)'}>{confirmRest ? 'Confirm rest?' : 'Rest'}</button>
           {hero.id === 'beravor' && !hero.restedThisTurn && cat.locations[hero.location]?.kind !== 'haven'
             && cat.locations[hero.location]?.kind !== 'stronghold'
             && ((state.map.monstersAt[hero.location]?.length ?? 0) + (state.map.minionsAt?.[hero.location]?.length ?? 0)) === 0 && (

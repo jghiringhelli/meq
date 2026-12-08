@@ -77,7 +77,7 @@ test('hero game from the UI with screenshots', async ({ page }) => {
     } else if (await vis(page, '.actions button:has-text("Rest")') && moves === 0 && turnsEnded === 0) {
       await snap('hero-turn-start', { focus: '.hero-step-panel' });
       await snap('map-arrows', { focus: '[data-testid=board]' });
-      sig = 'rest'; await clickF(page.locator('.actions').getByRole('button', { name: 'Rest', exact: true }));
+      sig = 'rest'; await clickF(page.locator('.actions').getByRole('button', { name: /^(Rest|Confirm rest\?)$/ }));
       await page.waitForTimeout(300);
       await snap('after-rest', { focus: '.hero-step-panel' });
       moves++;

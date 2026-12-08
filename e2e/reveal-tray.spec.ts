@@ -23,6 +23,11 @@ test('advancing phases surfaces reveals with cards and stays error-free', async 
       await page.waitForTimeout(150);
       continue;
     }
+    const report = page.locator('.sauron-report button').first();
+    if (await report.isVisible().catch(() => false)) {
+      await report.click({ timeout: 2000 }).catch(() => {});
+      continue;
+    }
     const tray = page.locator('.enc-tray');
     if (await tray.isVisible().catch(() => false)) {
       sawReveal = true;

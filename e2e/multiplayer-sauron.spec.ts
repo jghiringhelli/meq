@@ -90,7 +90,7 @@ async function heroStep(page: Page): Promise<string> {
   }
   r = await clickFirst(page.locator('.actions').getByRole('button', { name: 'End turn' }), 'end-turn');
   if (r) return r;
-  r = await clickFirst(page.locator('.actions').getByRole('button', { name: 'Rest', exact: true }), 'rest');
+  r = await clickFirst(page.locator('.actions').getByRole('button', { name: /^(Rest|Confirm rest\?)$/ }), 'rest');
   if (r) return r;
   r = await clickFirst(page.getByRole('button', { name: /Advance phase/ }), 'advance');
   if (r) return r;

@@ -97,6 +97,18 @@ export default function App() {
     { heroId?: HeroId; act?: HeroAction; text?: string; results: string[] } | null
   >(null);
   const lastActLogLen = useRef(-1);
+  // Recap window of what Sauron just did, shown once his turn ends.
+  const [sauronReport, setSauronReport] = useState<string[] | null>(null);
+  const sauronSeen = useRef(-1);
+  useEffect(() => {
+    if (!state) { sauronSeen.current = -1; return; }
+    if (sauronSeen.current < 0 || sauronSeen.current > state.log.length) { sauronSeen.current = state.log.length; return; }
+    if (state.activeSide !== 'Hero' || state.winner) return;
+    const fresh = state.log.slice(sauronSeen.current);
+    sauronSeen.current = state.log.length;
+    const lines = fresh.filter((e) => e.side === 'Sauron' && e.type !== 'setup' && e.type !== 'phase').map((e) => e.detail);
+    if (lines.length && state.humanSide !== 'Sauron') setSauronReport(lines);
+  }, [state?.activeSide, state?.log.length]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (state?.activeSide === 'Sauron') lastActLogLen.current = -1;
   }, [state?.activeSide]);
@@ -949,6 +961,18 @@ export default function App() {
 
       {state.pendingEncounter && !state.pendingCombat && !state.pendingChoice && !state.lastCombatSummary && (
         <EncounterPanel state={state} cat={cat} onResolve={doResolveEncounter} onChoose={doChooseEncounter} onReveal={doRevealEncounter} />
+      )}
+
+      {sauronReport && seesHeroMission && !state.pendingCombat && !state.pendingChoice && !state.pendingEncounter && (
+        <div className="choice-overlay">
+          <div className="choice-modal combat-summary sauron-report">
+            <p className="prompt">👁 What Sauron did</p>
+            <div className="ss-block">
+              {sauronReport.map((l, i) => <div key={i} className="ss-line">{l}</div>)}
+            </div>
+            <button onClick={() => setSauronReport(null)}>Continue</button>
+          </div>
+        </div>
       )}
 
       {state.pendingReveal && !state.pendingCombat && !state.pendingChoice && !state.pendingEncounter && !state.lastCombatSummary && (

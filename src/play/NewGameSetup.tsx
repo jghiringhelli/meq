@@ -73,7 +73,7 @@ export default function NewGameSetup({ cat, onStart, onCancel }: Props) {
   const [selected, setSelected] = useState<HeroId[]>(() => roster.slice(0, 2));
   const [randomCount, setRandomCount] = useState(2);
   const startingPlots = cat.plots.filter((p) => p.starting);
-  const [plotId, setPlotId] = useState<string>(startingPlots[0]?.id ?? '');
+  const [plotId, setPlotId] = useState<string>(''); // '' = random
   const inspect = useInspect();
 
   const randomize = () => setSelected(pickRandom(roster, randomCount));
@@ -140,14 +140,23 @@ export default function NewGameSetup({ cat, onStart, onCancel }: Props) {
               oppose you.
             </p>
           )}
-          {side === 'Sauron' && startingPlots.length > 1 && (
-            <label className="setup-note">
-              Starting Plot:{' '}
-              <select value={plotId} onChange={(e) => setPlotId(e.target.value)}>
-                {startingPlots.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
-              <br /><small>{startingPlots.find((p) => p.id === plotId)?.effect}</small>
-            </label>
+          {startingPlots.length > 1 && (
+            <div className="setup-note">
+              <label>
+                Sauron's starting Plot:{' '}
+                <select value={plotId} onChange={(e) => setPlotId(e.target.value)} aria-label="Starting plot">
+                  <option value="">🎲 Random</option>
+                  {startingPlots.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </label>
+              <ul className="starting-plot-list">
+                {startingPlots.map((p) => (
+                  <li key={p.id} className={plotId === p.id ? 'selected' : ''}>
+                    <strong>{p.name}</strong> — <small>{p.effect}</small>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </section>
 
@@ -201,7 +210,7 @@ export default function NewGameSetup({ cat, onStart, onCancel }: Props) {
         <div className="setup-actions">
           <button className="ghost" onClick={onCancel}>Back</button>
           <button className="primary" disabled={!canStart}
-            onClick={() => onStart(selected, side, side === 'Sauron' ? plotId : undefined)}>
+            onClick={() => onStart(selected, side, plotId || undefined)}>
             {side === 'Sauron' ? 'Command Sauron' : 'Begin quest'}
           </button>
         </div>
