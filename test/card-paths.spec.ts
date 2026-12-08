@@ -88,10 +88,13 @@ function enumPaths(node: any): Path[] {
     }
     case 'choice': {
       const out: Path[] = [];
+      // Sauron-decided choices: the automa takes option 0 without a decision.
+      const bySauron = /^sauron chooses/i.test(node.prompt ?? '');
       (node.options ?? []).forEach((o: any, i: number) => {
+        if (bySauron && i > 0) return;
         const cost = o.cost ? [o.cost] : [];
         for (const p of enumPaths(o.eff)) {
-          out.push({ decisions: [i, ...p.decisions], conds: p.conds, atoms: [...cost, ...p.atoms], desc: `opt${i}:${p.desc}` });
+          out.push({ decisions: bySauron ? p.decisions : [i, ...p.decisions], conds: p.conds, atoms: [...cost, ...p.atoms], desc: `opt${i}:${p.desc}` });
         }
       });
       return out;
@@ -286,6 +289,9 @@ for (const [category, arr] of CATEGORIES) {
           // still conflict — verify the engine actually routes down THIS path.
           const plan = planEncounter(s, cat, heroId, card.tree, path.decisions);
           if (!plan.complete) { skippedPaths++; return; }
+          // moveAdjacent resolves to a concrete destination in the plan; the
+          // oracle has no destination to compare against.
+          if (path.atoms.some((a) => a.op === 'moveAdjacent')) { skippedPaths++; return; }
 
           // (2) routing cross-check: engine's atoms == independently enumerated
           expect(plan.atoms).toEqual(path.atoms);

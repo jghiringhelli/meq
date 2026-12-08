@@ -4,7 +4,7 @@ import { beginCombat, resolveCombatChoice, resolveDefenderChoice, resolveSauronD
 import { spendActionForCombat } from './phases';
 import { resolveQuestRewardChoice } from './quests';
 import { resolveSurveyChoice } from './economy';
-import { clone, moveHero, resolveTrainingChoice } from './mechanics';
+import { clone, moveHero, advanceLeftmostMarker, resolveTrainingChoice } from './mechanics';
 import { retrieveGollumPlot } from './sauronmech';
 import { log } from './log';
 
@@ -54,6 +54,15 @@ export function resolveChoice(state: GameState, cat: Catalog, optionId: string):
     }
     case 'combat-card':
       return resolveCombatChoice(cleared, cat, optionId);
+    case 'marker-tie': {
+      const s = clone(cleared);
+      const [, , heroId, n] = ch.id.split('-');
+      const steps = parseInt(n, 10) || 1;
+      let moved = advanceLeftmostMarker(s, optionId as never);
+      for (let i = 1; i < steps; i++) moved = advanceLeftmostMarker(s) ?? moved;
+      log(s, 'hero-rest', heroId, `rest: Sauron's ${moved ?? 'leftmost'} marker advances`);
+      return s;
+    }
     case 'escape-move': {
       const s = clone(cleared);
       const h = s.heroes.find((x) => ch.id === `escape-move-${x.id}`);

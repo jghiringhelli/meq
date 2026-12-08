@@ -3,7 +3,8 @@
 import type { Catalog, GameState, HeroId, HeroState, LocationId, MonsterId, Terrain, EventCard, Side, CardId, Plot } from './types';
 import { placeCharacterUnique, removeCharacter } from './characters';
 import { STORY_FINALE, SHADOW_FALLS } from './types';
-import { forcedFoePresent, clone, legalMoves, findMovementCard, discardFromHand, validateMovePayment, ambushPending, advanceLeftmostMarker, gameStage, grantTraining, havenLockedByPlot } from './mechanics';
+import { forcedFoePresent, clone, legalMoves, findMovementCard, discardFromHand, validateMovePayment, ambushPending, advanceLeftmostMarker, leftmostTied, gameStage, grantTraining, havenLockedByPlot } from './mechanics';
+import { requestChoice } from './choices';
 import { HERO_ACTIONS, deployMinion } from './setup';
 import { drawFromLifePool, restHero, healHero, prepareHeroForFinale } from './heroLife';
 import { log } from './log';
@@ -265,6 +266,17 @@ export function heroRest(state: GameState, cat: Catalog, heroId: HeroId, opts?: 
   // Resting advances the leftmost (least-advanced) Sauron story marker one space
   // (two if the hero carries the Despondent Corruption card).
   const steps = corruptionRestDefeatSteps(cat, hero);
+  const tied = leftmostTied(s);
+  if (s.humanSide === 'Hero' && tied.length > 1 && steps > 0 && !s.pendingChoice) {
+    // The rulebook lets the resting hero choose among tied leftmost markers.
+    requestChoice(s, {
+      id: `marker-tie-${heroId}-${steps}`, seat: hero.seat, kind: 'marker-tie',
+      prompt: "Resting advances Sauron's leftmost marker — several are tied. Which one?",
+      options: tied.map((c) => ({ id: c, label: `${c[0].toUpperCase()}${c.slice(1)} marker` })),
+    });
+    log(s, 'hero-rest', heroId, 'rest: choose which tied Sauron marker advances');
+    return s;
+  }
   let moved: string | undefined;
   for (let i = 0; i < steps; i++) moved = advanceLeftmostMarker(s) ?? moved;
   log(s, 'hero-rest', heroId, `life pool ${hero.deck.length}, rest ${hero.discard.length}, damage ${hero.damagePool.length}, corruption ${hero.corruption} — Sauron's ${moved ?? 'leftmost'} marker advances`);

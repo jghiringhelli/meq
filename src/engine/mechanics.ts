@@ -242,14 +242,23 @@ function sauronPicksHaven(cat: Catalog, havens: LocationId[], s?: GameState): Lo
  *  Story Track — the MEQ effect of a hero Rest and step 1 of the Defeated Heroes
  *  sequence. On a tie the hero would choose; the automa breaks ties yellow→black
  *  →red deterministically. Returns which marker moved. */
-export function advanceLeftmostMarker(s: GameState): StoryMarkerColor | null {
+export function advanceLeftmostMarker(s: GameState, color?: StoryMarkerColor): StoryMarkerColor | null {
   const st = s.story.sauron;
   if (!st) return null;
   const order: StoryMarkerColor[] = ['yellow', 'black', 'red'];
-  let pick = order[0];
-  for (const c of order) if (st[c] < st[pick]) pick = c;
+  const tied = leftmostTied(s);
+  const pick = color && tied.includes(color) ? color : order.find((c) => tied.includes(c))!;
   st[pick] = Math.min(STORY_FINALE, st[pick] + 1);
   return pick;
+}
+
+/** The Sauron markers tied for the leftmost (least-advanced) space. */
+export function leftmostTied(s: GameState): StoryMarkerColor[] {
+  const st = s.story.sauron;
+  if (!st) return [];
+  const colors: StoryMarkerColor[] = ['yellow', 'black', 'red'];
+  const min = Math.min(...colors.map((c) => st[c]));
+  return colors.filter((c) => st[c] === min);
 }
 
 /** Current game stage (1..3) from the story marker CLOSEST TO THE FINALE — the

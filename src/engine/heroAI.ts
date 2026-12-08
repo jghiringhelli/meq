@@ -1508,6 +1508,7 @@ export function advanceHeroSide(
       const heroId = s.heroes[s.activeHeroIndex]?.id;
       if (heroId && !isAiHero(heroId)) break;
       const plan = encounterPlan(s, cat);
+      if (plan && !plan.complete && plan.pending?.by === 'sauron') break; // a human Sauron decides
       if (plan && !plan.complete) { s = chooseEncounter(s, cat, strat.encounterOption(s, plan.pending!.options, rng)); continue; }
       s = resolveEncounter(s, cat); continue;
     }
