@@ -57,6 +57,9 @@ test('playing Sauron: choose starting hand, then step through the heroes', async
     const d = page.locator('.tree-decision-overlay button').first();
     if (await d.isVisible().catch(() => false)) { await d.click(); await page.waitForTimeout(150); }
   }
+  // The Event Step result is shown in a reveal panel that must be dismissed.
+  const ok = page.getByRole('button', { name: 'OK', exact: true });
+  if (await ok.isVisible().catch(() => false)) await ok.click();
   // 4. Spend the actions, end the turn.
   const endBtn = page.getByRole('button', { name: 'End Sauron turn' });
   for (let i = 0; i < 8 && await endBtn.isDisabled(); i++) {

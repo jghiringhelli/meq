@@ -60,7 +60,7 @@ export function resolveChoice(state: GameState, cat: Catalog, optionId: string):
       const steps = parseInt(n, 10) || 1;
       let moved = advanceLeftmostMarker(s, optionId as never);
       for (let i = 1; i < steps; i++) moved = advanceLeftmostMarker(s) ?? moved;
-      log(s, 'hero-rest', heroId, `rest: Sauron's ${moved ?? 'leftmost'} marker advances`);
+      log(s, 'hero-rest', heroId, `Sauron's ${moved ?? 'leftmost'} marker advances (chosen)`);
       return s;
     }
     case 'escape-move': {

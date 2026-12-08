@@ -8,7 +8,7 @@ Found in the pre-beta fidelity audit and not fixed yet. Reports and PRs welcome.
 ## Rules fidelity
 **Encounters**
 - #27 Land of the Great Eye, #85 and #41 were re-audited and match the printed text.
-- "Sauron may…" decisions are taken by a human Sauron (#23, #71, #88). #68 is still taken by the hero.
+- "Sauron may…" decisions are taken by a human Sauron (#23, #71, #88). In #68 ("allow Sauron to…") the printed choice belongs to the hero, so the hero decides.
 - Discarding items/corruption/cards, raising attributes and choosing monster-token locations are human choices. Character placements have a fixed printed location, so no choice is needed.
 
 **Sauron cards**
@@ -16,11 +16,8 @@ Found in the pre-beta fidelity audit and not fixed yet. Reports and PRs welcome.
 - Event and Shadow card choices pause for a human Sauron via `pendingTree`.
 
 **Turn cycle**
-- A human hero chooses among tied leftmost markers when resting. When a hero is defeated, the tie is still auto-picked (yellow → black → red).
+- A human hero chooses among tied leftmost markers when resting or when defeated (AI heroes auto-pick yellow → black → red).
 
 ## UI
 - Secret mission progress is shown (fulfilled right now / not yet). Finale champion is chosen by a human hero team; disabled action buttons explain why on hover.
 - Local play has one human side; "hot-seat" (two humans) is done online, so there is no "pass device" screen. `docs/ui.md` may be outdated.
-
-## Tests not yet written
-- Deadly Finesse, consult-corruption match, and defeat skipping the Encounter step.
