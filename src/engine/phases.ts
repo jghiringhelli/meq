@@ -571,6 +571,19 @@ export function resolveEncounter(state: GameState, cat: Catalog): GameState {
   if (plan.atoms.length) applyAtoms(s, cat, heroId, plan.atoms, `encounter ${enc?.name ?? pe.cardId}`);
   else log(s, 'encounter-resolve', heroId, `${enc?.name ?? pe.cardId} (no effect)`, { cardId: pe.cardId });
   s.pendingEncounter = null;
+  // "Shuffle this card and the matching discard pile into its Encounter deck."
+  if (plan.atoms.some((a) => a.op === 'reusable')) {
+    const group = encounterGroupFor(cat, pe.locationId);
+    if (group && s.encounterDecks?.[group] && s.encounterDiscards?.[group]) {
+      s.encounterDecks[group] = shuffle(s, [...s.encounterDecks[group], ...s.encounterDiscards[group]]);
+      s.encounterDiscards[group] = [];
+    }
+  }
+  // "...move immediately to <place> and encounter that location."
+  const hero = s.heroes.find((h) => h.id === heroId)!;
+  if (plan.atoms.some((a) => a.op === 'moveToEncounter') && hero.location !== pe.locationId && hero.status === 'active') {
+    runEncounterStep(s, cat, heroId);
+  }
   return s;
 }
 

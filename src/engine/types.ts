@@ -205,8 +205,8 @@ export type Atom =
   | { op: 'discardRegionInfluence'; n: number }
   | { op: 'damage'; n: number }
   | { op: 'damagePer'; n: number; per: 'corruptionOnHero' }
-  | { op: 'heal' }                              // rest+damage pools into life
-  | { op: 'healPer'; per: 'fortitude' | 'strength' | 'agility' | 'wisdom' } // move N damage→life per stat point
+  | { op: 'heal'; scope?: 'rest' | 'both' }    // rest pool (and, for 'both' / unset, damage pool) into life
+  | { op: 'healPer'; per: 'fortitude' | 'strength' | 'agility' | 'wisdom'; shuffleRest?: boolean } // move N damage→rest per stat point (then optionally rest→life)
   | { op: 'training'; n: number }
   | { op: 'gainItem'; item: string }
   | { op: 'discardItem'; n: number }
@@ -682,6 +682,8 @@ export interface CombatState {
   intel?: { attacker?: string; defender?: string };
   /** A human Sauron may draw a combat card for the foe (Uruk-hai Bloodfury). */
   mayDraw?: boolean;
+  /** The hero must declare a type (Heightened Senses / Outmaneuver) before the next round. */
+  declarePending?: boolean;
   /** Rise of the Uruk-hai was already offered for this combat. */
   urukAsked?: boolean;
 }
