@@ -14,7 +14,7 @@ import {
   heroSurvey, canSurvey, autoResolvePendingTree, heroTradeFavor, otherHeroesHere,
   heroConsultCharacter, charactersHere, consultWouldCorrupt,
 } from './game';
-import { ambushPending, clone, neighbors, otherEnd, terrainsInHand, hasItem, havenLockedByPlot } from './mechanics';
+import { ambushPending, forcedFoePresent, clone, neighbors, otherEnd, terrainsInHand, hasItem, havenLockedByPlot } from './mechanics';
 import { isPerilous } from './influence';
 import { corruptionBlocksSocial, corruptionFavorGainCap, corruptionStatPenalty } from './corruption';
 import { solveCombatOption } from './combatSolver';
@@ -1458,7 +1458,7 @@ function coerceHeroAction(s: GameState, cat: Catalog, heroId: HeroId, act: HeroA
   }
   // A card-forced fight (Flocks of Crebain, Seem Fairer Feel Fouler) must happen
   // before anything else, including resting, surveying or simply ending the turn.
-  if (hero.forcedFoe && act.kind !== 'engage' && s.map.monstersAt[hero.location]?.includes(hero.forcedFoe)) {
+  if (hero.forcedFoe && act.kind !== 'engage' && forcedFoePresent(s, hero)) {
     const foes = engageableMonsters(s, heroId);
     const foe = foes.includes(hero.forcedFoe) ? hero.forcedFoe : foes[0];
     if (foe) act = { kind: 'engage', monsterId: foe };

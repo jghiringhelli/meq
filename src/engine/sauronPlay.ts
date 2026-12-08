@@ -378,7 +378,7 @@ export function sauronSpawnMonster(state: GameState, cat: Catalog, loc: Location
   if (!held) return state;
   // Monster tokens may only be placed on an influenced location without a hero,
   // in the region (colour pair) the token was drawn from.
-  if (!monsterPlaceable(state, loc) || cat.locations[loc]?.regionId !== held.regionId) return state;
+  if (!monsterPlaceable(state, loc, cat) || cat.locations[loc]?.regionId !== held.regionId) return state;
   const s = clone(state);
   if (held.token === 'blank') {
     (s.map.rumorsAt ||= {})[loc] = (s.map.rumorsAt[loc] ?? 0) + 1;
@@ -396,7 +396,7 @@ export function sauronSpawnMonster(state: GameState, cat: Catalog, loc: Location
 /** Locations in `regionId` where a monster token may be placed now. */
 export function monsterTargetsIn(s: GameState, cat: Catalog, regionId: string): LocationId[] {
   return (Object.keys(cat.locations) as LocationId[])
-    .filter((l) => cat.locations[l].regionId === regionId && monsterPlaceable(s, l));
+    .filter((l) => cat.locations[l].regionId === regionId && monsterPlaceable(s, l, cat));
 }
 
 /** Place Monster Token, step 1: Sauron picks one of the five piles and draws a

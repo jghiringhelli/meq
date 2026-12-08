@@ -198,8 +198,13 @@ export function enforceInfluenceRules(s: GameState, cat: Catalog): void {
 
 /** The location a monster/minion command should target: any location that holds
  *  influence and (for monsters) has no hero. */
-export function monsterPlaceable(s: GameState, loc: LocationId): boolean {
-  return influenceAt(s, loc) > 0 && (s.map.heroesAt[loc]?.length ?? 0) === 0;
+export function monsterPlaceable(s: GameState, loc: LocationId, cat?: Catalog): boolean {
+  if ((s.map.heroesAt[loc]?.length ?? 0) > 0) return false;
+  if (influenceAt(s, loc) > 0) return true;
+  // The Black Serpent (Lord of Harad): tokens may be placed within 1 space of him regardless of influence.
+  if (!cat) return false;
+  const near = [loc, ...neighbors(cat, loc)];
+  return near.some((l) => (s.map.minionsAt?.[l] ?? []).includes('minion-black-serpent'));
 }
 
 /** Shortest hop-count between two locations over the map graph (BFS). */

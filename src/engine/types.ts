@@ -186,6 +186,7 @@ export type Metric =
 export type Cond =
   | { cmp: 'ge' | 'gt' | 'le' | 'lt' | 'eq'; left: Metric; right: Metric }
   | { cmp: 'noCorruption' }
+  | { cmp: 'anyHeroCorruptionGeWisdom' }  // any hero holds at least as many Corruption cards as his wisdom
   | { cmp: 'yellowClosest' }               // Sauron's yellow marker closest to start
   | { cmp: 'plotActive'; plot: string }    // a specific Plot card (by id) is active
   | { cmp: 'always' };
@@ -227,13 +228,15 @@ export type Atom =
   | { op: 'sauronDrawShadow'; n: number }         // Sauron draws N Shadow cards
   | { op: 'drawPer'; per: 'fortitude' }
   | { op: 'examineTokens' }
-  | { op: 'discardHand'; n: number; toHand?: number; perCorruption?: boolean }
+  | { op: 'discardHand'; n: number; toHand?: number; perCorruption?: boolean; random?: boolean }
   | { op: 'discardCardId'; id: CardId }           // discard one named card from hand (shield-block, per-card selection)
   // M9: shadow/event/peril mechanics ----------------------------------
+  | { op: 'forceMinion' }                         // a minion (at the hero's location, else deployed there) fights him now
+  | { op: 'commandMinionToHero' }                // Sauron commands the nearest minion toward the hero; arriving forces a fight
   | { op: 'forceCombat'; monster: string }        // "must combat a Balrog"
   | { op: 'combatReward'; favor?: number; training?: number } // reward granted only on defeating the forced foe
   | { op: 'placeInfluence'; where: 'region' | 'shadowPool' | 'location' | 'mordor' | 'shire'; n: number; location?: string; each?: boolean; spread?: number }
-  | { op: 'spawnMonster'; n: number }             // place N monster tokens near the hero
+  | { op: 'spawnMonster'; n: number; scope?: 'heroRegion' | 'normal' }             // place N monster tokens near the hero
   | { op: 'advanceMarker'; marker: 'yellow' | 'red' | 'black' | 'green'; n: number } // advance a named story marker n spaces (green = hero clock; n may be negative)
   | { op: 'combatStatMod'; stat: 'strength' | 'agility' | 'fortitude' | 'wisdom'; n: number; per?: 'corruptionOnHero' }
   | { op: 'restrictMovement'; n: number }         // cap the hero's next Travel step
@@ -622,6 +625,8 @@ export interface Combatant {
   /** Hero only: the damage pool (cards discarded as damage). Monsters take
    *  numeric damage against `life` (health tokens) and leave this empty. */
   damagePool: CardId[];
+  /** Rise of the Uruk-hai: the monster whose card/stats/powers this token uses (refId stays the board token). */
+  treatedAs?: MonsterId;
 }
 export interface CombatBoutLog {
   round: number;
@@ -677,6 +682,8 @@ export interface CombatState {
   intel?: { attacker?: string; defender?: string };
   /** A human Sauron may draw a combat card for the foe (Uruk-hai Bloodfury). */
   mayDraw?: boolean;
+  /** Rise of the Uruk-hai was already offered for this combat. */
+  urukAsked?: boolean;
 }
 
 // ---- Choices & log ----
@@ -792,7 +799,7 @@ export interface GameState {
   } | null;
   /** "Each hero…" event trees still owed to the remaining heroes (human hero
    *  decides for each in turn once the previous decision completes). */
-  eventTreeQueue?: { cardId: string; name: string; tree: EffTree; heroIds: HeroId[] }[];
+  eventTreeQueue?: { cardId: string; name: string; tree: EffTree; heroIds: HeroId[]; sourceKind?: 'event' | 'shadow' }[];
   /** locations whose encounter has already been resolved this game. */
   explored: Record<LocationId, boolean>;
   /** #10: per-region Encounter decks + discard piles (keyed by regionGroup,

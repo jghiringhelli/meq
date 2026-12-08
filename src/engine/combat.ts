@@ -126,12 +126,51 @@ export function beginCombat(
   return queuePreparation(s, cat);
 }
 
+/** Swap the (unfought) foe's stats, deck and powers for an Uruk-hai's, keeping the board token. */
+function applyUrukTreatment(s: GameState, cat: Catalog): void {
+  const pc = s.pendingCombat!;
+  const uruk = cat.monsters['mon-uruk-hai'];
+  const token = pc.defender.refId;
+  const d = makeMonster(s, cat, token, uruk.health, `${uruk.name} (${pc.defender.name} token)`, uruk.deck, uruk.strength, uruk.fortitude);
+  d.treatedAs = 'mon-uruk-hai' as MonsterId;
+  pc.defender = d;
+  log(s, 'combat', 'Sauron', `Rise of the Uruk-hai: the ${cat.monsters[token]?.name ?? token} token fights as an Uruk-hai`);
+}
+
+/** Answer the Rise of the Uruk-hai offer, then continue to Preparation. */
+export function resolveUrukChoice(state: GameState, cat: Catalog, optionId: string): GameState {
+  const s = clone(state);
+  if (optionId === 'uruk-yes') applyUrukTreatment(s, cat);
+  return queuePreparation(s, cat);
+}
+
 /** Preparation step (real MEQ): the hero spends agility — each point either draws
  *  one combat card or, left unspent, grants +1 strength until end of combat. We
  *  present one option per legal split (0..agility cards drawn). */
 function queuePreparation(s: GameState, cat: Catalog): GameState {
   const pc = s.pendingCombat!;
   const heroId = pc.attacker.refId as HeroId;
+  // Rise of the Uruk-hai: Sauron may treat a non-blank Rohan monster token as an Uruk-hai.
+  if (!pc.urukAsked) {
+    pc.urukAsked = true;
+    const orig = cat.monsters[pc.defender.refId];
+    const uruk = cat.monsters['mon-uruk-hai'];
+    const eligible = !!orig && !!uruk && pc.defender.refId !== 'mon-uruk-hai' && !pc.defender.treatedAs
+      && cat.locations[pc.locationId]?.regionId === 'rohan-and-gondor'
+      && (s.sauron.activePlots ?? []).some((e) => e.eventId === 'rise-of-the-uruk-hai');
+    if (eligible) {
+      const rating = (m: { health: number; strength: number; fortitude: number }) => m.health + m.strength + m.fortitude;
+      if (sauronAuto(s)) {
+        if (rating(uruk) > rating(orig)) applyUrukTreatment(s, cat);
+      } else {
+        return requestChoice(s, {
+          id: 'uruk-treat', seat: 'sauron', kind: 'uruk-treat',
+          prompt: `Rise of the Uruk-hai: treat this ${orig.name} token as an Uruk-hai? (health ${uruk.health}, strength ${uruk.strength}, fortitude ${uruk.fortitude} vs. ${orig.health}/${orig.strength}/${orig.fortitude})`,
+          options: [{ id: 'uruk-yes', label: 'Yes — treat it as an Uruk-hai' }, { id: 'uruk-no', label: `No — keep the ${orig.name}` }],
+        });
+      }
+    }
+  }
   // A start-of-combat Shadow card (The Black Breath) may have changed the hero's
   // Strength since the combatant was built; refresh it before Preparation adds to it.
   pc.attacker.strength = statValue(s, cat, heroId, 'strength');
@@ -303,7 +342,7 @@ function defenderTurn(s: GameState, cat: Catalog, aCard: CardId | undefined): Ga
   }
   pc.heroPick = { card: aCard };
   const monRef = pc.defender.kind === 'monster' && String(pc.defender.refId).startsWith('mon-')
-    ? String(pc.defender.refId) : undefined;
+    ? String(pc.defender.treatedAs ?? pc.defender.refId) : undefined;
   const bottom = (pc.stack?.defender.length ?? 0) === 0;
   const options = pc.defender.hand.map((cid) => {
     const raw = cat.combatCards[cid];
@@ -388,7 +427,7 @@ function runBout(s: GameState, cat: Catalog): GameState {
   const carry = pc.carry ?? { attacker: [], defender: [] };
   const stk0 = pc.stack ?? { attacker: [], defender: [] };
   const monRef = pc.defender.kind === 'monster' && String(pc.defender.refId).startsWith('mon-')
-    ? String(pc.defender.refId) : undefined;
+    ? String(pc.defender.treatedAs ?? pc.defender.refId) : undefined;
   const aSpent0 = pc.attacker.strengthSpent, dSpent0 = pc.defender.strengthSpent;
   const aRes = revealWithBudget(s, cat, pc.attacker, aCid, carry.attacker);
   const dRes = revealWithBudget(s, cat, pc.defender, dCid, carry.defender, monRef, stk0.defender.length === 0);
@@ -423,7 +462,7 @@ function runBout(s: GameState, cat: Catalog): GameState {
     const aType = aCard && !out.attacker.canceled ? (aCard.type as CombatType) : '';
     const dType = dCard && !out.defender.canceled ? (dCard.type as CombatType) : '';
     const prevented = dType === 'melee' ? Math.max(0, Math.min(out.attacker.finalAtk, out.defender.finalDef)) : 0;
-    const monMax = cat.monsters[pc.defender.refId]?.health ?? pc.defender.life;
+    const monMax = cat.monsters[pc.defender.treatedAs ?? pc.defender.refId]?.health ?? pc.defender.life;
     const rawDmgToHero = dmgToAttacker;
     const post = applyMonsterPostBout(s, cat, {
       refId: monRef, attackerType: aType, defenderType: dType,
@@ -463,7 +502,7 @@ function runBout(s: GameState, cat: Catalog): GameState {
     foe.discard.push(cid);
     const card = cat.combatCards[cid];
     if (card) {
-      foe.strengthSpent += foe.kind === 'monster' ? monsterCardCost(foe.refId, card, true) : card.strengthCost;
+      foe.strengthSpent += foe.kind === 'monster' ? monsterCardCost(foe.treatedAs ?? foe.refId, card, true) : card.strengthCost;
       if (foe.strengthSpent > foe.strength) foe.exhausted = true;
     }
     (pc.stack ??= { attacker: [], defender: [] })[side].unshift(cid);

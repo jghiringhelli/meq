@@ -18,11 +18,8 @@ Found in the pre-beta fidelity audit and not fixed yet. Reports and PRs welcome.
 - Several human choices are auto-picked (discard hand/item/corruption, place character, etc.).
 
 **Sauron cards**
-- Rise of the Uruk-hai: the "treat Rohan monster tokens as Uruk-hai" effect is missing. Smeagol Escapes retrieves the strongest Gollum plot automatically (no choice for a human Sauron).
-- Winter Storm cap lands one turn late; Black Serpent placement and Gothmog aura are missing.
-- Peril cards (Dark Tower, Nine for Mortal Men, Undying Regret) are simplified; `spawnMonster` ignores placement rules.
-- Saruman's Lies ("any hero") and Storms of Mordor (each hero) differ from the text; Gollum is Tortured has no favor cost.
-- A human Sauron is still auto-resolved on the starting plot, Peril choice and some event choices.
+- Peril cards: Dark Tower uses the minion at the hero's location, else one deployed from the reserve (rule text is ambiguous). Nine for Mortal Men (minion) and Undying Regret / A New Power Is Rising (placement location) are auto-chosen even for a human Sauron.
+- Some event choices of a human Sauron are still auto-resolved.
 
 **Turn cycle**
 - A tie for the leftmost marker auto-picks yellow → black → red.

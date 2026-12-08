@@ -1,10 +1,12 @@
 // Orchestrator: the public engine surface tying phases + combat + choices.
 import type { Catalog, GameState, HeroId, MonsterId } from './types';
-import { beginCombat, resolveCombatChoice, resolveDefenderChoice, resolveSauronDraw, resolvePreparation } from './combat';
+import { beginCombat, resolveCombatChoice, resolveDefenderChoice, resolveSauronDraw, resolvePreparation, resolveUrukChoice } from './combat';
 import { spendActionForCombat } from './phases';
 import { resolveQuestRewardChoice } from './quests';
 import { resolveSurveyChoice } from './economy';
 import { clone, resolveTrainingChoice } from './mechanics';
+import { retrieveGollumPlot } from './sauronmech';
+import { log } from './log';
 
 export { newGame } from './setup';
 export {
@@ -52,6 +54,13 @@ export function resolveChoice(state: GameState, cat: Catalog, optionId: string):
     }
     case 'combat-card':
       return resolveCombatChoice(cleared, cat, optionId);
+    case 'uruk-treat':
+      return resolveUrukChoice(cleared, cat, optionId);
+    case 'gollum-retrieve': {
+      const s = clone(cleared);
+      retrieveGollumPlot(s, cat, optionId, (m) => log(s, 'sauron', 'Sauron', m));
+      return s;
+    }
     case 'combat-sauron-draw':
       return resolveSauronDraw(cleared, cat, optionId);
     case 'combat-defender':
