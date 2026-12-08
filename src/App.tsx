@@ -96,6 +96,7 @@ export default function App() {
   const [heroPanel, setHeroPanel] = useState<
     { heroId?: HeroId; act?: HeroAction; text?: string; results: string[] } | null
   >(null);
+  const [sauronMin, setSauronMin] = useState(false);
   const lastActLogLen = useRef(-1);
   // Recap window of what Sauron just did, shown once his turn ends.
   const [sauronReport, setSauronReport] = useState<string[] | null>(null);
@@ -881,8 +882,14 @@ export default function App() {
            *  renders during Sauron's own turn/phases. */}
           {iControlSauron && (state.activeSide === 'Sauron' || state.activeSide === 'Hero')
             && !state.winner && !state.pendingCombat && !state.pendingChoice && !state.lastCombatSummary && (
-            <SauronPanel state={state} cat={cat} dispatch={dispatch}
-              moveFigureSel={sauronMoveFigureSel} onSelectMoveFigure={setSauronMoveFigureSel} />
+            <div className={`sauron-float${sauronMin ? ' min' : ''}`}>
+              <button className="ghost sauron-float-toggle" onClick={() => setSauronMin((v) => !v)}
+                title={sauronMin ? 'Show the Sauron controls' : 'Minimize to see more of the map'}>{sauronMin ? '▲ Sauron controls' : '▼ Minimize'}</button>
+              {!sauronMin && (
+                <SauronPanel state={state} cat={cat} dispatch={dispatch}
+                  moveFigureSel={sauronMoveFigureSel} onSelectMoveFigure={setSauronMoveFigureSel} />
+              )}
+            </div>
           )}
           <Collapsible id="log" icon="📜" label="Log" summary={logSummary} open={isPanelOpen('log')} onToggle={togglePanel}>
             <LogPane state={state} revealSide={viewerSide} />

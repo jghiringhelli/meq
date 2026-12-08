@@ -775,14 +775,14 @@ button.tiny { padding: 0.1rem 0.45rem; font-size: 0.72rem; }
 .hero-step-panel { margin: 8px 0; padding: 8px 12px; border: 1px solid #c9a24a; border-radius: 6px; background: rgba(0,0,0,.35); }
 .hero-step-next { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
 
-.hero-step-panel { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 60; max-width: min(720px, 94vw); box-shadow: 0 4px 24px rgba(0,0,0,.7); background: #1b1610; border: 2px solid #f0c860; animation: actionPulse 1.8s ease-in-out infinite; }
+.hero-step-panel { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 70; max-width: min(720px, 94vw); box-shadow: 0 4px 24px rgba(0,0,0,.7); background: #1b1610; border: 2px solid #f0c860; animation: actionPulse 1.8s ease-in-out infinite; }
 .hero-step-next { font-size: 15px; }
 .hero-step-next button.primary { padding: 10px 22px; font-size: 16px; font-weight: 700; }
 
 /* Pending-decision banners ("place influence", "choose combat or peril", shadow
  * reaction): fixed, large and pulsing so the required action is unmistakable. */
 .app .banner.setup-influence-banner, .app .banner.combat-or-peril {
-  position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 58;
+  position: fixed; left: 50%; top: 14px; transform: translateX(-50%); z-index: 58;
   max-width: min(860px, 96vw); padding: 0.9rem 1.4rem; font-size: 1.15rem; border-radius: 8px;
   border: 2px solid #fff3c4; box-shadow: 0 4px 24px rgba(0,0,0,.8); animation: actionPulse 1.8s ease-in-out infinite;
 }
@@ -835,3 +835,8 @@ button.tiny { padding: 0.1rem 0.45rem; font-size: 0.72rem; }
 .card-tile--dim { opacity: .68; }
 .card-tile--dim:hover { opacity: 1; }
 .card-tile--ready { box-shadow: 0 0 0 2px rgba(232,192,120,.85), 0 0 10px rgba(232,192,120,.55); }
+
+/* Sauron's controls float over the map, always visible */
+.sauron-float { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); width: min(760px, 94vw); max-height: 38vh; overflow-y: auto; z-index: 60; background: #14100a; border: 1px solid #8a6d2f; border-radius: 8px; box-shadow: 0 6px 28px rgba(0,0,0,0.7); padding: 0.4rem; }
+.sauron-float.min { width: auto; padding: 0.2rem; }
+.sauron-float-toggle { position: sticky; top: 0; float: right; z-index: 1; font-size: 0.72rem; }

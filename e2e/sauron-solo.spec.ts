@@ -14,6 +14,8 @@ test('playing Sauron: choose starting hand, then step through the heroes', async
 
   // 1. Influence placement first, then approve.
   await expect(page.getByText(/influence left to place/).first()).toBeVisible();
+  // The floating Sauron panel can cover map nodes; minimize it while placing on the map.
+  await page.locator('.sauron-float-toggle').click();
   const placeSpot = () => page.locator('svg circle:has(title)').filter({ has: page.locator('title', { hasText: /Place influence at/ }) }).first();
   // A placed token can be taken back with the "−" pip, which only exists once something was placed.
   const pips = page.locator('svg g:has(> title:text-matches("Take back influence"))');
@@ -28,6 +30,7 @@ test('playing Sauron: choose starting hand, then step through the heroes', async
     await spot.click({ force: true });
     await page.waitForTimeout(100);
   }
+  await page.locator('.sauron-float-toggle').click();
   await page.getByRole('button', { name: 'Approve locations' }).click();
 
   // 2. Then the starting-hand choice.
