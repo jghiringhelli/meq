@@ -80,6 +80,7 @@ export default function HeroPanel({ state, cat, active, engageable, canExplore, 
   const def = cat.heroes[hero.id];
   const fig = heroArt(hero.id).figure;
   const noAct = hero.actionsRemaining <= 0 || !!ambush;
+  const noActReason = ambush ? 'Fight the ambush first' : 'No actions remaining this turn';
   // Rest step (rulebook p.20): optional, once per turn, and only BEFORE any
   // Travel step — i.e. at the very start of the turn, before the hero has moved.
   const canRestNow = !hero.restedThisTurn && !hero.hasMovedThisTurn && (hero.travelStepsThisTurn ?? 0) === 0
@@ -210,27 +211,29 @@ export default function HeroPanel({ state, cat, active, engageable, canExplore, 
               Fight {(cat.monsters[m] ?? cat.minions[m])?.name ?? m}
             </button>
           ))}
-          <button onClick={onExplore} disabled={!canExplore || noAct}>Explore</button>
-          <button onClick={onRest} disabled={noAct || !canRestNow}>Rest</button>
+          <button onClick={onExplore} disabled={!canExplore || noAct}
+            title={noAct ? noActReason : !canExplore ? 'Nothing to explore here (no Encounter deck for this location, or already explored this turn)' : 'Draw Encounter cards from this location'}>Explore</button>
+          <button onClick={onRest} disabled={noAct || !canRestNow}
+            title={noAct ? noActReason : !canRestNow ? 'Rest is only possible once per turn and before you move' : 'Rest: heal and recover'}>Rest</button>
           {hero.id === 'beravor' && !hero.restedThisTurn && cat.locations[hero.location]?.kind !== 'haven'
             && cat.locations[hero.location]?.kind !== 'stronghold'
             && ((state.map.monstersAt[hero.location]?.length ?? 0) + (state.map.minionsAt?.[hero.location]?.length ?? 0)) === 0 && (
             <button onClick={onRestTrain} disabled={noAct || !canRestNow} title="Survivalist: rest and take training instead of healing">Rest (train)</button>
           )}
           {econ.favorHere > 0 && (
-            <button onClick={econ.onRetrieveFavor} disabled={noAct}>Retrieve favor ({econ.favorHere})</button>
+            <button onClick={econ.onRetrieveFavor} disabled={noAct} title={noAct ? noActReason : 'Pick up the favor tokens here'}>Retrieve favor ({econ.favorHere})</button>
           )}
           {econ.characters.map((c) => (
             <span key={c} className="consult-group">
-              <button onClick={() => econ.onConsult(c, 'favor')} disabled={noAct} title="Gain 2 favor">Consult {c}: ✦✦ favor</button>
-              <button onClick={() => econ.onConsult(c, 'ability')} disabled={noAct} title="Recruit as ally (ability)">→ ability</button>
+              <button onClick={() => econ.onConsult(c, 'favor')} disabled={noAct} title={noAct ? noActReason : 'Gain 2 favor'}>Consult {c}: ✦✦ favor</button>
+              <button onClick={() => econ.onConsult(c, 'ability')} disabled={noAct} title={noAct ? noActReason : 'Recruit as ally (ability)'}>→ ability</button>
             </span>
           ))}
-          <button onClick={econ.onDarkPath} disabled={noAct || !econ.canDarkPath} title="+1 favor, +1 corruption (≤3 corruption, once/turn)">Dark path</button>
+          <button onClick={econ.onDarkPath} disabled={noAct || !econ.canDarkPath} title={noAct ? noActReason : econ.canDarkPath ? '+1 favor, +1 corruption (≤3 corruption, once/turn)' : 'Unavailable: needs ≤3 corruption and only once per turn'}>Dark path</button>
           {econ.canSurvey && (
             <button onClick={econ.onSurvey} title="Scout: look at the monster tokens in an adjacent location (once/turn, free)">🔍 Scout</button>
           )}
-          {econ.canQuest && <button onClick={econ.onQuest} disabled={noAct}>Complete quest</button>}
+          {econ.canQuest && <button onClick={econ.onQuest} disabled={noAct} title={noAct ? noActReason : 'Complete the quest at this location'}>Complete quest</button>}
           {econ.plotHere && (
             <button
               className="danger"
@@ -241,7 +244,7 @@ export default function HeroPanel({ state, cat, active, engageable, canExplore, 
               Destroy plot ({econ.plotCost ?? 2} ✦)
             </button>
           )}
-          {econ.canCleanse && <button onClick={econ.onCleanse} disabled={noAct}>Cleanse (2 ✦)</button>}
+          {econ.canCleanse && <button onClick={econ.onCleanse} disabled={noAct} title={noAct ? noActReason : 'Spend 2 favor to discard a Corruption card'}>Cleanse (2 ✦)</button>}
           {econ.tradeTargets.length > 0 && <TradeBox state={state} cat={cat} econ={econ} />}
           <button className="primary" onClick={onEndTurn}>End turn</button>
         </div>

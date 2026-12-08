@@ -34,6 +34,18 @@ describe('Sauron decisions and tied markers', () => {
     expect(encounterPlan(s, cat)!.complete).toBe(true);
   });
 
+  it('Undying Regret lets a human Sauron place influence and a monster, never at the hero', async () => {
+    const { planEncounter } = await import('../src/engine/encounter');
+    const s = freshGame();
+    s.humanSide = 'Sauron' as never;
+    const hero = s.heroes[0];
+    const tree = (cat.perils as any)['peril-undying-regret'].tree;
+    const plan = planEncounter(s, cat, hero.id, tree, []);
+    expect(plan.complete).toBe(false);
+    expect(plan.pending?.by).toBe('sauron');
+    expect(plan.pending?.options.map((o) => o.label)).not.toContain(cat.locations[hero.location]?.name);
+  });
+
   it('a human hero resting with tied Sauron markers chooses which advances', async () => {
     const { leftmostTied, advanceLeftmostMarker } = await import('../src/engine/mechanics');
     const s = freshGame();

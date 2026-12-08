@@ -68,7 +68,12 @@ describe('human-Sauron own-turn Shadow choices are interactive', () => {
   it('resolving the paused choice applies it and clears the pending decision', () => {
     const { s } = humanSauron(NEW_POWER);
     const s2 = sauronPlayShadow(s, cat, NEW_POWER);
-    const s3 = resolveTreeDecision(s2, cat, 1); // "place 2 monster tokens"
+    let s3 = resolveTreeDecision(s2, cat, 1); // "place 2 monster tokens"
+    // The human Sauron then picks each token's location.
+    for (let i = 0; i < 4 && s3.pendingTree; i++) {
+      expect(s3.pendingTree.actor).toBe('sauron');
+      s3 = resolveTreeDecision(s3, cat, 0);
+    }
     expect(s3.pendingTree).toBeFalsy();
   });
 

@@ -301,6 +301,7 @@ export default function SauronPanel({ state, cat, dispatch, moveFigureSel, onSel
                 {(['influence', 'draw', 'command'] as const).map((tr) => (
                   <button key={tr} className="sauron-mode-btn"
                     disabled={(s.sauronActionsLeft ?? 0) <= 0 || yields[tr] == null}
+                    title={(s.sauronActionsLeft ?? 0) <= 0 ? 'No actions left this turn' : yields[tr] == null ? 'This Lidless Eye track is exhausted until the Eye resets' : undefined}
                     onClick={() => { setMode(null); dispatch({ t: 'sauronBeginAction', track: tr }); }}>
                     {tr === 'influence' ? 'Place influence' : tr === 'draw' ? 'Draw cards' : 'Command'}
                     {yields[tr] != null && <span className="cc-ability"> +{yields[tr]}</span>}
@@ -308,6 +309,7 @@ export default function SauronPanel({ state, cat, dispatch, moveFigureSel, onSel
                 ))}
                 <button className={`sauron-mode-btn${mode === 'shadow' ? ' active' : ''}`}
                   disabled={playableShadow(s, cat).length === 0}
+                  title={playableShadow(s, cat).length === 0 ? 'No Shadow card in hand can be played now (Shadow Pool requirement or timing)' : undefined}
                   onClick={() => setMode(mode === 'shadow' ? null : 'shadow')}>
                   Play shadow
                 </button>
