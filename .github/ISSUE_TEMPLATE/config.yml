@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Ideas, questions and show-and-tell
+    url: https://github.com/jghiringhelli/meq/discussions
+    about: Open-ended feedback, play reports and questions about the game.
   - name: Questions about the rules
     url: https://boardgamegeek.com/boardgame/31563/middle-earth-quest
     about: Rules questions belong on BoardGameGeek; this tracker is for the digital port.
