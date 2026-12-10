@@ -1,13 +1,13 @@
 import type { Catalog, GameState } from '../engine/types';
 
-interface Step { label: string; tip: string; current?: boolean }
-interface Block { phase: string[]; title: string; side: 'sauron' | 'hero'; steps: Step[] }
+export interface Step { label: string; tip: string; current?: boolean }
+export interface Block { phase: string[]; title: string; side: 'sauron' | 'hero'; steps: Step[] }
 
 // Always-visible "where are we" guide (bottom-right): the round as a column of
 // phases, each with its steps and a tooltip; the live phase is lit up. Phase
 // granularity follows the engine's phases, so it never claims a finer step than
 // the game actually tracks.
-function buildBlocks(state: GameState): Block[] {
+export function buildBlocks(state: GameState): Block[] {
   const first = state.story.turn <= 1;
   const hero = state.heroes[state.activeHeroIndex];
   const moved = !!(hero?.hasMovedThisTurn || (hero?.travelStepsThisTurn ?? 0) > 0);
@@ -50,6 +50,14 @@ function buildBlocks(state: GameState): Block[] {
       ],
     },
   ];
+}
+
+/** Live phase (event step stays lit until its effect is acknowledged) and who acts. */
+export function liveInfo(state: GameState, cat: Catalog): { livePhase: string; who: string } {
+  const eventPending = state.pendingReveal?.kind === 'event' || (state.pendingTree?.sourceKind === 'event');
+  const hero = state.heroes[state.activeHeroIndex];
+  const heroName = hero ? cat.heroes[hero.id]?.name ?? hero.id : '';
+  return { livePhase: eventPending ? 'SauronEvents' : state.phase, who: state.activeSide === 'Sauron' ? 'Sauron' : heroName };
 }
 
 export default function PhaseTracker({ state, cat }: { state: GameState; cat: Catalog }) {
