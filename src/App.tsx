@@ -309,6 +309,8 @@ export default function App() {
   }, [catalog, pendingHost, net]);
 
   const joinGame = useCallback(async (code: string, name: string) => {
+    // Drop any stale session (e.g. an earlier connection left open after "Main menu").
+    if (net.role !== 'off' || net.connected) net.leave();
     try { await net.join(code, name); setJoining(false); }
     catch { /* error surfaced via net.error */ }
   }, [net]);
@@ -339,9 +341,10 @@ export default function App() {
   // Leave the board for the main menu WITHOUT deleting anything — the game
   // is still autosaved and listed under "Saved games".
   const backToMenu = useCallback(() => {
+    if (net.role === 'client') net.leave();
     setState(null);
     setSetup(false);
-  }, []);
+  }, [net]);
 
   // Refresh the saved-games list whenever the start screen is shown.
   useEffect(() => { if (!state) setSaves(listSavedGames()); }, [state]);

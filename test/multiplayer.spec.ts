@@ -47,6 +47,19 @@ class Table {
 const activeHero = (t: Table) => t.game.heroes[t.game.activeHeroIndex];
 
 describe('multiplayer — host-authoritative flow (1 Sauron host + 3 hero clients)', () => {
+  it('locks a player to one side: Sauron xor heroes (several heroes are fine)', () => {
+    const t = new Table();
+    const heroes = t.game.heroes.map((h) => h.id);
+    t.claim('p1', 'Ann', heroes[0]);
+    t.claim('p1', 'Ann', heroes[1]);
+    t.claim('p1', 'Ann', SAURON_ROLE);
+    expect(t.roster[SAURON_ROLE]).not.toMatchObject({ playerId: 'p1' });
+    expect(t.roster[heroes[1]]).toMatchObject({ playerId: 'p1' });
+    t.claim('p2', 'Bo', SAURON_ROLE);
+    t.claim('p2', 'Bo', heroes[2]);
+    expect(t.roster[heroes[2]]).not.toMatchObject({ playerId: 'p2' });
+  });
+
   it('seats a Sauron host and three hero players, each owning their hero', () => {
     const t = new Table();
     const heroes = t.game.heroes.map((h) => h.id);
