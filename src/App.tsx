@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { loadCatalog } from './data/loadAssets';
 import type { Catalog, CombatSummary, GameState, HeroId, MonsterId, Side } from './engine/types';
 import {
@@ -38,19 +39,35 @@ import Collapsible from './play/Collapsible';
 import TravelModal from './play/TravelModal';
 import { useInspect } from './play/CardInspector';
 import ReportBugModal from './play/ReportBugModal';
+import { toast } from './play/Toast';
+import DialogFocus from './play/DialogFocus';
 import { getUserArt, heroArt } from './data/art';
 import { pendingHeroTasks } from './engine/turnTasks';
 import { placementTargets } from './engine/influence';
 import { advanceHeroSide, applyHeroAction, describeHeroAction, missionAware, mulberry32 } from './engine/heroAI';
 import type { HeroAction } from './engine/heroAI';
 import { useGameSession } from './net/session';
-import { emptyRoster, rolesOf, SAURON_ROLE, markDisconnected, markReconnected, type Roster } from './net/roles';
+import { emptyRoster, rolesOf, mayDispatch, SAURON_ROLE, markDisconnected, markReconnected, type Roster } from './net/roles';
 import { redactFor } from './net/redact';
 import { applyRemoteAction, claimRole as hostClaimRole, dropPlayer } from './net/host';
 import {
   saveGame, loadSavedGame, recordCompletedGame, listSavedGames, deleteSavedGame,
   loadHistory, type HistoryEntry,
 } from './play/persistence';
+
+/** Renders into one of the two fixed dock containers (top / bottom) so stacked banners and panels never overlap. */
+function Docked({ el, className, children }: { el: HTMLElement | null; className: string; children: ReactNode }) {
+  return el ? createPortal(<div className={className}>{children}</div>, el) : null;
+}
+
+/** A freshly hosted game: the host starts out holding whichever side they chose to play. */
+function initialHostRoster(empty: Roster, s: GameState): Roster {
+  if (s.humanSide === 'Sauron') return hostClaimRole(empty, s, 'host', 'Host', SAURON_ROLE, false) ?? empty;
+  if (s.humanSide === 'Hero') {
+    return s.heroes.reduce<Roster>((r, h) => hostClaimRole(r, s, 'host', 'Host', h.id, false) ?? r, empty);
+  }
+  return empty;
+}
 
 export default function App() {
   const catalog = useMemo<Catalog | null>(() => {
@@ -98,6 +115,8 @@ export default function App() {
     { heroId?: HeroId; act?: HeroAction; text?: string; results: string[] } | null
   >(null);
   const [sauronMin, setSauronMin] = useState(false);
+  const [topDock, setTopDock] = useState<HTMLElement | null>(null);
+  const [bottomDock, setBottomDock] = useState<HTMLElement | null>(null);
   const [focusLoc, setFocusLoc] = useState<{ loc: string; n: number } | null>(null);
   const [previewLoc, setPreviewLoc] = useState<string | null>(null);
   const lastActLogLen = useRef(-1);
@@ -154,6 +173,8 @@ export default function App() {
       });
     },
     onLeave: (playerId) => {
+      const who = netRef.current?.peers.find((p) => p.playerId === playerId)?.name ?? 'A player';
+      toast(`${who} disconnected — their seat is held for 3 minutes, then the AI takes over.`, 'info');
       // Reserve their role(s) — don't hand them to AI/open yet — and only
       // fully release after the grace window if they never come back.
       setRoster((r) => (r ? markDisconnected(r, playerId) : r));
@@ -163,9 +184,15 @@ export default function App() {
       }, RECONNECT_GRACE_MS);
       dropTimersRef.current.set(playerId, timer);
     },
-    onKicked: () => { window.alert('The host removed you from the game.'); setState(null); },
+    onKicked: () => { toast('The host removed you from the game.', 'error'); setState(null); },
   });
   netRef.current = net;
+  // Surface connection problems (hosting failure, lost host) as a toast.
+  const lastNetError = useRef<string | null>(null);
+  useEffect(() => {
+    if (net.error && net.error !== lastNetError.current) toast(net.error, 'error');
+    lastNetError.current = net.error;
+  }, [net.error]);
 
   // Host: push authoritative state / roster to clients whenever they change.
   // Each client gets a REDACTED view (hidden hands/decks/missions stay on the host);
@@ -280,15 +307,19 @@ export default function App() {
   }, [catalog, state, net.role, isAiHero, heroPanel]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Persist the in-progress game on every change; archive it when it ends.
+  const saveWarned = useRef(false);
   useEffect(() => {
     if (!state) return;
     if (net.role === 'client') return;
     if (state.winner) {
       recordCompletedGame(seed, state);
       setHistory(loadHistory());
-    } else {
-      saveGame(seed, state);
-    }
+    } else if (!saveGame(seed, state)) {
+      if (!saveWarned.current) {
+        saveWarned.current = true;
+        toast('Could not save your game (browser storage is full or blocked). Progress is kept only until you close the page.', 'error');
+      }
+    } else saveWarned.current = false;
   }, [state, seed]);
 
   const start = useCallback((heroIds?: HeroId[], humanSide: Side = 'Hero', startingPlotId?: string) => {
@@ -308,8 +339,8 @@ export default function App() {
         // sync effect below would immediately flip it back to AI-Sauron,
         // since a freshly hosted roster starts with every role 'open'.
         const empty = emptyRoster(s);
-        setRoster(humanSide === 'Sauron' ? hostClaimRole(empty, s, 'host', 'Host', SAURON_ROLE, false) : empty);
-      }).catch(() => {});
+        setRoster(initialHostRoster(empty, s));
+      }).catch((e) => toast(`Could not host the game: ${e?.message ?? e}`, 'error'));
     }
   }, [catalog, pendingHost, net]);
 
@@ -374,8 +405,8 @@ export default function App() {
       const s = g.state;
       net.createHost().then(() => {
         const empty = emptyRoster(s);
-        setRoster(s.humanSide === 'Sauron' ? hostClaimRole(empty, s, 'host', 'Host', SAURON_ROLE, false) : empty);
-      }).catch(() => {});
+        setRoster(initialHostRoster(empty, s));
+      }).catch((e) => toast(`Could not host the game: ${e?.message ?? e}`, 'error'));
     }
   }, [net]);
 
@@ -460,9 +491,9 @@ export default function App() {
                   return (
                     <div key={sv.seed} className="saved-games__row">
                       <div className="saved-games__info">
-                        <b>Slot {i + 1} — {who}</b>
-                        <small>Turn {sv.turn} · {sv.heroes.map((h) => catalog?.heroes[h]?.name ?? h).join(', ')}</small>
-                        <small>Last played {new Date(sv.savedAt).toLocaleString()}</small>
+                        <b>Game {i + 1} · Turn {sv.turn} — {who}</b>
+                        <small>Heroes: {sv.heroes.map((h) => catalog?.heroes[h]?.name ?? h).join(', ')}</small>
+                        <small>Last played {new Date(sv.savedAt).toLocaleString()} · seed {sv.seed}</small>
                       </div>
                       <button className="primary" onClick={() => resume(sv.seed)}>▶ Play</button>
                       <button className="secondary" onClick={() => resume(sv.seed, true)} title="Resume and host it online so friends can join">🌐 Host</button>
@@ -479,7 +510,7 @@ export default function App() {
             <p className="start-card__hint">
               The game plays fine with plain text/placeholder cards. If you own the community
               VASSAL module for this game, load it below to see the real scans instead — nothing
-              is ever uploaded, and the images stay only in this browser tab.
+              is ever uploaded, and the images are cached in this browser (IndexedDB) so you only load them once.
             </p>
             <ArtLoader onLoaded={(matched) => setArtMatched(matched)} />
             {artMatched > 0 && catalog && (
@@ -598,8 +629,21 @@ export default function App() {
     setState((s) => {
       if (!s) return s;
       try { return applyAction(s, cat, action); }
-      catch (e) { console.warn('Illegal action ignored:', action, e); return s; }
+      catch (e) {
+        console.warn('Illegal action ignored:', action, e);
+        // Deferred: a state updater must stay side-effect free (toasts are de-duplicated).
+        const msg = e instanceof Error ? e.message : String(e);
+        queueMicrotask(() => toast(`That move isn't allowed: ${msg}`, 'error'));
+        return s;
+      }
     });
+  };
+  // May THIS browser perform an action? Online clients are role-checked by the
+  // host, so don't offer buttons that would be silently dropped.
+  const canDo = (action: Action): boolean => {
+    if (net.role === 'off' || net.role === 'host') return true;
+    if (!roster) return false;
+    try { return mayDispatch(roster, net.playerId, false, state, action); } catch { return false; }
   };
 
   const doAdvance = () => dispatch({ t: 'advance' });
@@ -764,8 +808,8 @@ export default function App() {
     || state.lastCombatSummary || travelModalOpen || state.setupInfluencePending || state.setupHandPending);
   const smartMode: 'endTurn' | 'advance' | null =
     state.winner || anyPending || iControlSauron ? null
-      : inHeroActions ? 'endTurn'
-        : state.phase !== 'HeroActions' ? 'advance' : null;
+      : inHeroActions ? (canDo({ t: 'endHeroActions' }) ? 'endTurn' : null)
+        : state.phase !== 'HeroActions' ? (canDo({ t: 'advance' }) ? 'advance' : null) : null;
   const smartTasks = smartMode === 'endTurn' && !heroStep ? pendingHeroTasks(state, cat) : [];
   const smartLabel = smartMode === 'endTurn'
     ? (heroStep ? heroStep.label : 'End hero turn ▶')
@@ -793,7 +837,7 @@ export default function App() {
         <div style={{ flex: 1 }} />
         {!state.winner && state.phase !== 'HeroActions' && !state.pendingChoice && !state.pendingCombat
           && !state.pendingReveal && !state.pendingTree && !state.setupInfluencePending
-          && !(iControlSauron && state.activeSide === 'Sauron') && (
+          && !(iControlSauron && state.activeSide === 'Sauron') && canDo({ t: 'advance' }) && (
           <button className="primary" onClick={doAdvance} disabled={waitingForSauron}
             title={waitingForSauron ? 'Waiting for Sauron to finish his turn' : undefined}>Advance phase ▶</button>
         )}
@@ -803,8 +847,10 @@ export default function App() {
           onClick={() => setReportOpen(true)}>Report a problem</button>
         <button className="ghost" title="Leave the board for the main menu (the game stays saved — use Resume to come back)"
           onClick={backToMenu}>☰ Main menu</button>
-        <button className="ghost" title="Delete the current game and return to the menu"
-          onClick={deleteGame}>Delete game</button>
+        {net.role !== 'client' && (
+          <button className="ghost" title="Delete the current game and return to the menu"
+            onClick={deleteGame}>Delete game</button>
+        )}
       </header>
 
       <div className="top-rail">
@@ -889,7 +935,7 @@ export default function App() {
            *  human playing Sauron can't see hero hand contents. */}
           {seesHeroMission && (
             <HeroPanel
-              state={state} cat={cat} active={inHeroActions}
+              state={state} cat={cat} active={inHeroActions && canDo({ t: 'rest', heroId: activeHero.id })}
               engageable={engageable} canExplore={exploreHere} ambush={ambush}
               onRest={doRest} onRestTrain={doRestTrain} onEngage={doEngage} onEndTurn={doEndTurn} onExplore={doExplore}
               econ={econ}
@@ -906,14 +952,14 @@ export default function App() {
            *  renders during Sauron's own turn/phases. */}
           {iControlSauron && (state.activeSide === 'Sauron' || state.activeSide === 'Hero')
             && !state.winner && !state.pendingCombat && !state.pendingChoice && !state.lastCombatSummary && (
-            <div className={`sauron-float${sauronMin ? ' min' : ''}`}>
+            <Docked el={bottomDock} className={`sauron-float${sauronMin ? ' min' : ''}`}>
               <button className="ghost sauron-float-toggle" onClick={() => setSauronMin((v) => !v)}
                 title={sauronMin ? 'Show the Sauron controls' : 'Minimize to see more of the map'}>{sauronMin ? '▲ Sauron controls' : '▼ Minimize'}</button>
               {!sauronMin && (
                 <SauronPanel state={state} cat={cat} dispatch={dispatch} part="actions"
                   moveFigureSel={sauronMoveFigureSel} onSelectMoveFigure={setSauronMoveFigureSel} />
               )}
-            </div>
+            </Docked>
           )}
           {iControlSauron && !state.winner && !state.setupInfluencePending && !state.setupHandPending && (
             <Collapsible id="sauronHand" icon="🃏" label="Your hand"
@@ -929,23 +975,26 @@ export default function App() {
         </aside>
       </main>
 
-      <LocatorPanel state={state} cat={cat} sauronView={iControlSauron}
-        onFocus={(loc) => setFocusLoc((f) => ({ loc, n: (f?.n ?? 0) + 1 }))} onPreview={setPreviewLoc} />
+      <div className="dock dock-top" ref={setTopDock} />
+      <div className="dock dock-bottom" ref={setBottomDock} />
+      {bottomDock && !state.pendingCombat && createPortal(
+        <LocatorPanel state={state} cat={cat} sauronView={iControlSauron}
+          onFocus={(loc) => setFocusLoc((f) => ({ loc, n: (f?.n ?? 0) + 1 }))} onPreview={setPreviewLoc} />, bottomDock)}
 
       {state.setupInfluencePending && iControlSauron && (
-        <div className="banner setup-influence-banner">
+        <Docked el={topDock} className="banner setup-influence-banner">
           <span>
             {state.setupInfluencePending.remaining > 0 ? (<>
               Setup — influence left to place: <b>{state.setupInfluencePending.remaining}</b>. Click a glowing{' '}
               <span style={{ color: '#e0574a', fontWeight: 700 }}>+</span> location on the map.</>)
               : 'Setup — all influence placed. Extract any token you want to move, then confirm in the Sauron panel.'}
           </span>
-        </div>
+        </Docked>
       )}
       {state.sauronCombatInfluence && iControlSauron && !state.pendingCombat && (
-        <div className="banner setup-influence-banner">
+        <Docked el={topDock} className="banner setup-influence-banner">
           <span>{state.sauronCombatInfluence.note}: click a glowing + location on the map ({state.sauronCombatInfluence.remaining} left).</span>
-        </div>
+        </Docked>
       )}
       {state.winner && (
         <div className="game-over-banner" role="status">
@@ -954,7 +1003,7 @@ export default function App() {
       )}
       {heroPanel && iControlSauron && state.activeSide === 'Hero' && !state.pendingCombat && !state.pendingCombatOrPeril && !state.lastCombatSummary
         && !state.pendingShadowReaction && !state.pendingTree && (
-        <div className="hero-step-panel">
+        <Docked el={bottomDock} className="hero-step-panel">
           {heroPanel.results.length > 0 && (
             <div className="hero-step-results">
               <b>What just happened</b>
@@ -971,12 +1020,12 @@ export default function App() {
               setState(ns);
             }}>{heroPanel.act ? 'Continue ▶' : 'OK'}</button>
           </div>
-        </div>
+        </Docked>
       )}
       {state.setupInfluencePending && !iControlSauron && (
-        <div className="banner setup-influence-banner">
+        <Docked el={topDock} className="banner setup-influence-banner">
           <span>Setup — waiting for Sauron to finish placing starting influence ({state.setupInfluencePending.remaining} left)…</span>
-        </div>
+        </Docked>
       )}
 
 
@@ -986,7 +1035,8 @@ export default function App() {
       )}
 
       {state.lastCombatSummary && !state.pendingCombat && !(iControlSauron && state.sauronCombatInfluence) && (
-        <CombatSummaryModal summary={state.lastCombatSummary} cat={cat} onContinue={doDismissCombatSummary} sauronView={iControlSauron} />
+        <CombatSummaryModal summary={state.lastCombatSummary} cat={cat} onContinue={doDismissCombatSummary} sauronView={iControlSauron}
+          waiting={!canDo({ t: 'dismissCombatSummary' })} />
       )}
 
       {historyView && (
@@ -1001,12 +1051,14 @@ export default function App() {
       )}
 
       {state.pendingEncounter && !state.pendingCombat && !state.pendingChoice && !state.lastCombatSummary && (
-        <EncounterPanel state={state} cat={cat} onResolve={doResolveEncounter} onChoose={doChooseEncounter} onReveal={doRevealEncounter} />
+        <EncounterPanel state={state} cat={cat} onResolve={doResolveEncounter} onChoose={doChooseEncounter} onReveal={doRevealEncounter}
+          readOnly={!canDo({ t: 'resolveEncounter' })} />
       )}
 
       {sauronReport && seesHeroMission && !state.pendingCombat && !state.pendingChoice && !state.pendingEncounter && (
         <div className="choice-overlay">
-          <div className="choice-modal combat-summary sauron-report">
+          <div className="choice-modal combat-summary sauron-report" role="dialog" aria-modal="true">
+            <DialogFocus onClose={() => setSauronReport(null)} />
             <p className="prompt">👁 What Sauron did</p>
             <div className="ss-block">
               {sauronReport.map((l, i) => <div key={i} className="ss-line">{l}</div>)}
@@ -1017,41 +1069,43 @@ export default function App() {
       )}
 
       {state.pendingReveal && !state.pendingCombat && !state.pendingChoice && !state.pendingEncounter && !state.lastCombatSummary && (
-        <RevealTray state={state} cat={cat} onDismiss={doDismissReveal} />
+        <RevealTray state={state} cat={cat} onDismiss={doDismissReveal} readOnly={!canDo({ t: 'dismissReveal' })} />
       )}
 
       {state.pendingCombatOrPeril && !state.pendingCombat && iControlSauron && (
-        <div className="banner combat-or-peril">
+        <Docked el={topDock} className="banner combat-or-peril">
           <span>Combat or Peril at <b>{cat.locations[state.pendingCombatOrPeril.loc]?.name ?? state.pendingCombatOrPeril.loc}</b> — Sauron chooses:</span>
           <button onClick={() => doCombatOrPeril('combat')}>Force combat</button>
           <button onClick={() => doCombatOrPeril('peril')}>Draw Peril</button>
-        </div>
+        </Docked>
       )}
 
       {state.pendingFinaleChampion && (
-        <div className="banner combat-or-peril">
+        <Docked el={topDock} className="banner combat-or-peril">
           <span>Finale — choose the champion who faces the Ringwraith:</span>
           {state.pendingFinaleChampion.heroIds.map((id) => (
-            <button key={id} onClick={() => dispatch({ t: 'chooseChampion', heroId: id })}>
+            <button key={id} disabled={!canDo({ t: 'chooseChampion', heroId: id })}
+              title={canDo({ t: 'chooseChampion', heroId: id }) ? undefined : 'Only the host chooses the champion'}
+              onClick={() => dispatch({ t: 'chooseChampion', heroId: id })}>
               {cat.heroes[id]?.name ?? id} (life {state.heroes.find((h) => h.id === id)?.life ?? '?'}, hand {state.heroes.find((h) => h.id === id)?.hand.length ?? '?'})
             </button>
           ))}
-        </div>
+        </Docked>
       )}
 
       {state.pendingPerilPick && iControlSauron && (
-        <div className="banner combat-or-peril">
+        <Docked el={topDock} className="banner combat-or-peril">
           <span>Peril at <b>{cat.locations[state.pendingPerilPick.loc]?.name ?? state.pendingPerilPick.loc}</b> — resolve which drawn Peril?</span>
           {state.pendingPerilPick.applicable.map((id) => (
             <button key={id} title={cat.perils[id]?.effect} onClick={() => dispatch({ t: 'choosePeril', cardId: id })}>
               {cat.perils[id]?.name ?? id}
             </button>
           ))}
-        </div>
+        </Docked>
       )}
 
       {state.pendingShadowReaction && iControlSauron && (
-        <div className="banner shadow-reaction">
+        <Docked el={bottomDock} className="banner shadow-reaction">
           <span>
             Shadow reaction (<b>{state.pendingShadowReaction.window}</b>
             {state.pendingShadowReaction.heroId ? <> vs <b>{cat.heroes[state.pendingShadowReaction.heroId]?.name ?? state.pendingShadowReaction.heroId}</b></> : null})
@@ -1065,7 +1119,7 @@ export default function App() {
           <button onClick={() => doShadowReaction(null)}>Pass</button>
           <button title="Don't ask again about these cards until the next hero turn" onClick={() => dispatch({ t: 'shadowReaction', cardId: null, skip: 'card' })}>Pass on these this turn</button>
           <button title="Don't ask about any Shadow reaction until the next hero turn" onClick={() => dispatch({ t: 'shadowReaction', cardId: null, skip: 'turn' })}>Pass on all this turn</button>
-        </div>
+        </Docked>
       )}
 
       {state.pendingTree
@@ -1077,14 +1131,14 @@ export default function App() {
           // would cover the map and defeat that interaction, so this stays a
           // prominent, fixed (not buried at the bottom of the page) non-blocking
           // banner instead.
-          <div className="tree-decision-float">
+          <Docked el={topDock} className="tree-decision-float">
             <b>{state.pendingTree.source}</b> — {state.pendingTree.prompt} (or click the highlighted location on the map)
             {state.pendingTree.options.map((o, i) => (
               <button key={i} disabled={!o.enabled} onClick={() => doTreeDecision(i)}>
                 {o.label}
               </button>
             ))}
-          </div>
+          </Docked>
         ) : (
           // Every other card/encounter effect-tree decision (e.g. Ill-met
           // Company's "lose 2 favor OR Sauron draws 2 Corruption") blocks the
@@ -1093,6 +1147,7 @@ export default function App() {
           // the choice never actually applied.
           <div className="tree-decision-overlay" role="dialog" aria-modal="true">
             <div className="tree-decision-panel">
+              <DialogFocus />
               <h3>{state.pendingTree.source}</h3>
               <p>{state.pendingTree.prompt}</p>
               <div className="tree-decision-actions">

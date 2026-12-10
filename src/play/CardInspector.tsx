@@ -1,6 +1,7 @@
 // M12 — click any card / token to inspect it: large VASSAL art + rules text.
 // A tiny React context so any component can call `inspect(payload)` without
-// threading callbacks through every panel.
+// threading callbacks through every panel.
+import DialogFocus from './DialogFocus';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 
 export interface InspectPayload {
@@ -35,6 +36,7 @@ export function InspectProvider({ children }: { children: ReactNode }) {
       {payload && (
         <div className="inspect-overlay" onClick={close} role="dialog" aria-modal="true">
           <div className="inspect-card" onClick={(e) => e.stopPropagation()}>
+            <DialogFocus onClose={close} />
             <button className="inspect-close" onClick={close} aria-label="Close">✕</button>
             {payload.img && <img className="inspect-art" src={payload.img} alt={payload.title} />}
             <div className="inspect-body">

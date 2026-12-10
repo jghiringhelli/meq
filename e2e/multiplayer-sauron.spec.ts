@@ -115,11 +115,9 @@ test('a remote client can claim and play Sauron over the network', async ({ brow
     await host.getByRole('button', { name: 'Host online game' }).click();
     await host.getByRole('button', { name: 'Begin quest' }).click();
     await expect(host.locator('.net-panel')).toBeVisible();
-    // Host claims a hero role for themselves, same as any real online host
-    // would — otherwise the hero side is fully AI-driven and completes each
-    // turn atomically, giving the test no observable "it's Hero's turn" tick
-    // to assert on between Sauron turns.
-    await host.locator('.net-random-claim').click();
+    // A host who picked the Heroes automatically holds every hero seat, so the
+    // hero side is human-driven (not AI) and there is an observable Hero turn.
+    await expect(host.locator('.net-role-row', { hasText: 'Host' }).first()).toBeVisible();
     const code = (await host.locator('.net-code').innerText()).trim();
 
     // --- Client: join and claim the Sauron role. ---

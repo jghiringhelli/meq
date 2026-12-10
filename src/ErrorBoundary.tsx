@@ -1,6 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import ReportBugModal from './play/ReportBugModal';
-import { loadSavedGame, recordCrash } from './play/persistence';
+import { loadSavedGame, recordCrash, deleteSavedGame, clearLastCrash } from './play/persistence';
 
 interface Props { children: ReactNode }
 interface State { error: Error | null; componentStack?: string; reportOpen: boolean }
@@ -42,12 +42,19 @@ export default class ErrorBoundary extends Component<Props, State> {
         <p>
           Middle-earth Quest hit an unexpected error and can't continue safely from here.
           Your last auto-saved game is still on disk — reloading the page should get you back
-          into it. Reporting this (with the details below) helps us fix it for everyone.
+          into it (if it keeps crashing, delete that save below). Reporting this (with the details below) helps us fix it for everyone.
         </p>
         <p><code>{error.message}</code></p>
         <div className="crash-actions">
           <button className="primary" onClick={() => this.setState({ reportOpen: true })}>Report this problem</button>
           <button className="ghost" onClick={() => window.location.reload()}>Reload the page</button>
+          {saved && (
+            <button className="ghost danger" title="If reloading crashes again, the saved game itself may be the cause: delete it and start fresh"
+              onClick={() => {
+                if (!window.confirm('Delete the last saved game? This cannot be undone.')) return;
+                deleteSavedGame(saved.seed); clearLastCrash(); window.location.reload();
+              }}>Delete last save &amp; reload</button>
+          )}
         </div>
         {reportOpen && (
           <ReportBugModal

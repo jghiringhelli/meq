@@ -70,7 +70,7 @@ test('client drop: role is held as offline, then restored on reconnect', async (
     await expect(client2.locator('.net-dot.ok')).toBeVisible({ timeout: 20_000 });
     await client2.waitForTimeout(3_000);
     await expect(client2.locator('.net-role-row button', { hasText: 'release' })).toHaveCount(1);
-    await expect(host.locator('.net-role-row').first()).toContainText('Tester');
+    await expect(host.locator('.net-role-row', { hasText: 'Tester' })).toHaveCount(1);
   } finally {
     await hostCtx.close();
     await clientCtx.close();

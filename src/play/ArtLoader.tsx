@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { buildArtIndex, matchExpected } from '../data/artMatch';
 import { setUserArt, getUserArt, expectedArtNames } from '../data/art';
 import { saveArt, clearStoredArt } from '../data/artStore';
+import { toast } from './Toast';
 
 interface Props {
   /** Called after a load or clear with (matched, totalExpected). */
@@ -72,7 +73,9 @@ export default function ArtLoader({ onLoaded }: Props) {
 
   /** Index a freshly-collected {name, url} set and report the match count. */
   const applyFiles = (files: { name: string; url: string; blob?: Blob }[]) => {
-    void saveArt(files.filter((f) => f.blob).map((f) => ({ name: f.name, blob: f.blob! })));
+    void saveArt(files.filter((f) => f.blob).map((f) => ({ name: f.name, blob: f.blob! }))).then((ok) => {
+      if (!ok) toast('Art loaded, but it could not be cached in this browser — you will need to load it again next visit.', 'error');
+    });
     const index = buildArtIndex(files);
     setUserArt(index);
     const expected = expectedArtNames();

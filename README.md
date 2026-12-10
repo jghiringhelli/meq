@@ -27,7 +27,7 @@ Games, 2009). Built for playtesting with friends online or solo against an AI.
 
 ## First run: load the art (once)
 
-This project ships **no artwork**. Download the free community VASSAL module (Middle_Earth_Quest_1.6.vmod, https://obj.vassalengine.org/images/0/05/Middle_Earth_Quest_1.6.vmod) and pick it with **Load VASSAL module (.vmod)** on the start screen. It is read in your browser, never uploaded, and saved in the browser's local storage, so you only do it once per browser. Without it the map is blank.
+This project ships **no artwork**. Download the free community VASSAL module (Middle_Earth_Quest_1.6.vmod, https://obj.vassalengine.org/images/0/05/Middle_Earth_Quest_1.6.vmod) and pick it with **Load VASSAL module (.vmod)** on the start screen. It is read in your browser, never uploaded, and cached in the browser (IndexedDB), so you only do it once per browser. Without it the map is blank.
 
 ## Beta status
 

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import DialogFocus from './DialogFocus';
 import { exportProblemReport, loadLastCrash, clearLastCrash } from './persistence';
 import { buildBugReportUrl, buildBugReportSummaryText } from './bugReport';
 import type { GameState } from '../engine/types';
@@ -66,7 +67,8 @@ export default function ReportBugModal({ seed, state, crash, onClose }: Props) {
 
   return (
     <div className="choice-overlay" onClick={onClose}>
-      <div className="travel-modal report-bug-modal" onClick={(e) => e.stopPropagation()}>
+      <div className="travel-modal report-bug-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        <DialogFocus onClose={onClose} />
         {step === 'form' ? (
           <>
             <h3>Report a problem</h3>

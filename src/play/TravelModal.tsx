@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Catalog, HeroState } from '../engine/types';
 import { moveOptions, validateMovePayment } from '../engine/game';
 import { combatCardArt } from '../data/art';
+import DialogFocus from './DialogFocus';
 
 interface Props {
   cat: Catalog;
@@ -50,7 +51,8 @@ export default function TravelModal({ cat, hero, to, onConfirm, onCancel }: Prop
 
   return (
     <div className="choice-overlay" onClick={onCancel}>
-      <div className="travel-modal" onClick={(e) => e.stopPropagation()}>
+      <div className="travel-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        <DialogFocus onClose={onCancel} />
         <h3>Travel to <b>{cat.locations[to]?.name ?? pretty(to)}</b></h3>
         <p className="travel-req">
           <span className={`terrain-chip terrain-${opt.terrain}`}>{opt.terrain || 'any'}</span>

@@ -9,7 +9,8 @@
 //    decks) show, per deck, the cards still IN the deck (ALPHABETICAL — the real
 //    draw order is secret) and the public discard pile. Hidden hands are folded
 //    into "In deck" so the exact hand can never be deduced by elimination (only
-//    discards are public).
+//    discards are public).
+import DialogFocus from './DialogFocus';
 import { useEffect, useMemo, useState } from 'react';
 import type { Catalog, GameState, CardId, LocationId } from '../engine/types';
 import { useInspect } from './CardInspector';
@@ -405,7 +406,8 @@ export default function RefTabs({ state, cat, sauronView }: { state: GameState; 
 
       {active && group && (
         <div className="ref-pop-overlay" onClick={() => setOpen(null)}>
-          <div className="ref-pop" onClick={(e) => e.stopPropagation()}>
+          <div className="ref-pop" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <DialogFocus onClose={() => setOpen(null)} />
             <div className="ref-pop-head">
               <span>{active.icon} {active.label}{group.label ? ` · ${group.label}` : ''}</span>
               <button className="ref-pop-close" onClick={() => setOpen(null)}>✕</button>

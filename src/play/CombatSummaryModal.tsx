@@ -1,4 +1,5 @@
 import type { Catalog, CombatSummary } from '../engine/types';
+import DialogFocus from './DialogFocus';
 
 interface Props {
   summary: CombatSummary;
@@ -9,6 +10,8 @@ interface Props {
   readOnly?: boolean;
   /** Sauron's perspective: a hero win is a defeat for him, and vice versa. */
   sauronView?: boolean;
+  /** Not this viewer's call (online): the Continue button is disabled. */
+  waiting?: boolean;
 }
 
 const SAURON_LABEL: Record<CombatSummary['result'], string> = {
@@ -29,11 +32,12 @@ const RESULT_LABEL: Record<CombatSummary['result'], string> = {
  *  Continue — separate from CombatBoard, which has already unmounted by the
  *  time this shows (pendingCombat is null the instant combat resolves). Also
  *  reused (read-only) by the Combat history panel to review any past fight. */
-export default function CombatSummaryModal({ summary, cat, onContinue, readOnly, sauronView }: Props) {
+export default function CombatSummaryModal({ summary, cat, onContinue, readOnly, sauronView, waiting }: Props) {
   const { result, heroName, foeName, foeKind, rounds, damageTaken, notes, report } = summary;
   return (
     <div className="choice-overlay">
-      <div className="choice-modal combat-summary">
+      <div className="choice-modal combat-summary" role="dialog" aria-modal="true">
+        <DialogFocus onClose={readOnly ? onContinue : undefined} />
         <p className="prompt">{(sauronView ? SAURON_LABEL : RESULT_LABEL)[result]}</p>
         <p>
           {heroName} vs {foeName} ({foeKind}) — {rounds} round{rounds === 1 ? '' : 's'}
@@ -60,7 +64,7 @@ export default function CombatSummaryModal({ summary, cat, onContinue, readOnly,
           </ul>
         )}
         <div className="choice-options">
-          <button className="choice-btn primary" onClick={onContinue}>{readOnly ? 'Close' : 'Continue'}</button>
+          <button className="choice-btn primary" disabled={waiting} onClick={onContinue}>{readOnly ? 'Close' : 'Continue'}</button>
         </div>
       </div>
     </div>

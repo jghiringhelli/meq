@@ -5,6 +5,7 @@ interface Props {
   state: GameState;
   cat: Catalog;
   onDismiss: () => void;
+  readOnly?: boolean;
 }
 
 // Look up a drawn card's display fields from whichever deck raised the reveal.
@@ -21,7 +22,7 @@ function cardInfo(cat: Catalog, deck: 'events' | 'perils', id: CardId): { name: 
 // Peril): every drawn card is shown with the resolved one highlighted so the
 // player can read it, then confirm with OK. The backdrop passes pointer events
 // through so the map behind stays pannable; only the tray is interactive.
-export default function RevealTray({ state, cat, onDismiss }: Props) {
+export default function RevealTray({ state, cat, onDismiss, readOnly }: Props) {
   const pr = state.pendingReveal;
   if (!pr) return null;
   return (
@@ -47,7 +48,7 @@ export default function RevealTray({ state, cat, onDismiss }: Props) {
             );
           })}
         </div>
-        <button className="primary enc-tray-ok" onClick={onDismiss}>OK</button>
+        <button className="primary enc-tray-ok" disabled={readOnly} onClick={onDismiss}>OK</button>
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
 import type { Catalog, Choice } from '../engine/types';
+import DialogFocus from './DialogFocus';
 import { combatCardArt } from '../data/art';
 
 interface Props {
@@ -15,7 +16,8 @@ interface Props {
 export default function ChoiceModal({ cat, choice, onChoose }: Props) {
   return (
     <div className="choice-overlay">
-      <div className="choice-modal">
+      <div className="choice-modal" role="dialog" aria-modal="true">
+        <DialogFocus />
         <p className="prompt">{choice.prompt}</p>
         <div className="choice-options">
           {choice.options.map((o, i) => {

@@ -455,18 +455,24 @@ export default function Board({ state, cat, moveTargets, onMove, moveHints, cons
           // circle and leaving the location's name banner (top of the circle)
           // unobstructed.
           const figY = 14 * s;
+          const activate = () => {
+            if (isPlaceTarget) onPlaceInfluence?.(l.id);
+            else if (isMoveFigureTarget) onMoveFigureTarget?.(l.id);
+            else if (isCommandTarget) onCommandTarget?.(l.id);
+            else if (isTarget) onMove?.(l.id);
+            else inspect(locInfo(l));
+          };
 
           return (
             <g key={l.id} transform={`translate(${l.coords.x},${l.coords.y})`}
               className={isTarget || isPlaceTarget || isMoveFigureTarget || isCommandTarget ? 'node target' : 'node'}
               onMouseEnter={() => setHover(l.id)} onMouseLeave={() => setHover(null)}
+              role="button" tabIndex={0} aria-label={l.name}
+              onFocus={() => setHover(l.id)} onBlur={() => setHover(null)}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(); } }}
               onClick={() => {
                 if (drag.current?.moved) return;
-                if (isPlaceTarget) onPlaceInfluence?.(l.id);
-                else if (isMoveFigureTarget) onMoveFigureTarget?.(l.id);
-                else if (isCommandTarget) onCommandTarget?.(l.id);
-                else if (isTarget) onMove?.(l.id);
-                else inspect(locInfo(l));
+                activate();
               }}
               style={{ cursor: 'pointer' }}>
 
