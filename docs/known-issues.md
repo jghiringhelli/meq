@@ -21,6 +21,9 @@ Found in the pre-beta fidelity audit and not fixed yet. Reports and PRs welcome.
 ## UI
 - Secret mission progress is shown (fulfilled right now / not yet). Finale champion is chosen by a human hero team; disabled action buttons explain why on hover.
 - Local play has one human side; "hot-seat" (two humans) is done online, so there is no "pass device" screen. `docs/ui.md` may be outdated.
+- No "step by step / summary" toggle for AI-hero turns when a human plays Sauron: it would change the AI driver loop, not just the UI. Sauron always steps one action at a time.
+- A choice owed by an AI hero during Sauron's turn is still made with `combatOption` (the engine's `aiChoice`, which also handles Survey, is not exported).
+- The host gets no toast when a remote client's action is rejected (the rejection happens in the net layer), and the client gets no feedback either.
 
 ## Pre-launch audit (remaining items)
 Most items from the pre-launch audit are fixed (token discard and refill, event scopes, influence cap, minion healing, Peril triggers, combat ordering, Shadow Pool cap, Grievous Loss). Left open:

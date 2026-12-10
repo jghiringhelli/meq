@@ -2,7 +2,8 @@
 // The heroes and the Sauron player may both inspect any public discard at any
 // time (rest pools, the shadow discard, the event discard, and the per-region
 // encounter discards). Clicking a pile opens a list; clicking a card in that
-// list opens the full art via the shared card inspector.
+// list opens the full art via the shared card inspector.
+import DialogFocus from './DialogFocus';
 import { useState } from 'react';
 import type { Catalog, GameState } from '../engine/types';
 import { useInspect } from './CardInspector';
@@ -81,7 +82,8 @@ export default function DeckBar({ state, cat }: { state: GameState; cat: Catalog
 
       {active && active.cards.length > 0 && (
         <div className="deck-pop-overlay" onClick={() => setOpen(null)}>
-          <div className="deck-pop" onClick={(e) => e.stopPropagation()}>
+          <div className="deck-pop" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <DialogFocus onClose={() => setOpen(null)} />
             <div className="deck-pop-head">
               <span>{active.label} discard · {active.cards.length}</span>
               <button className="deck-pop-close" onClick={() => setOpen(null)}>✕</button>

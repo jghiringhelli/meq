@@ -7,6 +7,8 @@ interface Props {
   onResolve: () => void;
   onChoose: (optionIndex: number) => void;
   onReveal: (cardId?: CardId) => void;
+  /** Not this viewer's decision (online): show it, but disable the buttons. */
+  readOnly?: boolean;
 }
 
 // camelCase engine op -> "Camel case" player-facing label
@@ -15,7 +17,7 @@ function opLabel(op: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-export default function EncounterPanel({ state, cat, onResolve, onChoose, onReveal }: Props) {
+export default function EncounterPanel({ state, cat, onResolve, onChoose, onReveal, readOnly }: Props) {
   const pe = state.pendingEncounter!;
   const loc = cat.locations[pe.locationId];
   const drawn = pe.drawn ?? [pe.cardId];
@@ -48,7 +50,7 @@ export default function EncounterPanel({ state, cat, onResolve, onChoose, onReve
                 <button
                   key={`${id}:${i}`}
                   className={cls}
-                  disabled={!(multi && applies)}
+                  disabled={readOnly || !(multi && applies)}
                   onClick={() => { if (multi && applies) onReveal(id); }}
                   title={multi && applies ? 'Choose this card' : ''}
                 >
@@ -65,6 +67,7 @@ export default function EncounterPanel({ state, cat, onResolve, onChoose, onReve
           {!multi && (
             <button
               className="primary enc-tray-ok"
+              disabled={readOnly}
               onClick={() => (applicable.length === 0 ? onResolve() : onReveal())}
             >
               OK
@@ -99,7 +102,7 @@ export default function EncounterPanel({ state, cat, onResolve, onChoose, onReve
                     <button
                       key={i}
                       className="primary enc-option"
-                      disabled={!o.enabled}
+                      disabled={readOnly || !o.enabled}
                       title={o.enabled ? '' : 'You cannot pay this cost'}
                       onClick={() => onChoose(i)}
                     >
@@ -119,7 +122,7 @@ export default function EncounterPanel({ state, cat, onResolve, onChoose, onReve
                 ) : (
                   <p className="enc-flavor">Narrative encounter (no mechanical effect).</p>
                 )}
-                <button className="primary" onClick={onResolve}>Resolve encounter</button>
+                <button className="primary" disabled={readOnly} onClick={onResolve}>Resolve encounter</button>
               </>
             )}
           </div>

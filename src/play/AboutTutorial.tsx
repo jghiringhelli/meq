@@ -84,7 +84,8 @@ export default function AboutTutorial() {
             {' '}<strong>Host online game</strong> creates a session with a 5-letter code; share it
             and friends <strong>Join online game</strong> with that code and a name. Any player can
             claim any open role — a hero, or Sauron — and any <strong>unclaimed or dropped role is
-            played by the AI</strong>, so a game never stalls if someone leaves. For a quick solo
+            played by the AI</strong> once a dropped player's 3-minute reconnect window ends (the game
+            waits for them until then, and ends for everyone if the host leaves). For a quick solo
             game, use <strong>New game</strong> and pick which side you control.
           </p>
 
@@ -145,7 +146,8 @@ export default function AboutTutorial() {
             <li><strong>Join online</strong> — “Join online game”, enter the host’s code and your
               name. You connect peer-to-peer directly to the host; no accounts, no server.</li>
             <li>Any player can claim any open role (a hero, or Sauron). Unclaimed or kicked roles
-              are played by the AI, so a game never stalls if someone drops.</li>
+              are played by the AI. A player who drops keeps their seat for 3 minutes so they can
+              reconnect, and the game ends for everyone if the host leaves.</li>
           </ul>
         </div>
       )}

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import DialogFocus from './DialogFocus';
 
 type Props = {
   label: string;
@@ -36,7 +37,8 @@ export default function SmartNext({ label, ready, tasks, onProceed, waitingFor }
 
       {confirm && (
         <div className="smart-confirm-overlay" onClick={() => setConfirm(false)}>
-          <div className="smart-confirm" onClick={(e) => e.stopPropagation()}>
+          <div className="smart-confirm" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <DialogFocus onClose={() => setConfirm(false)} />
             <h3>Advance anyway?</h3>
             <p>You could still:</p>
             <ul>
