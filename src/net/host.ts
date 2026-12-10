@@ -19,7 +19,18 @@ import { mayDispatch, allRoles, rolesOf, SAURON_ROLE, type Roster, type RoleId }
 export function applyRemoteAction(
   game: GameState, roster: Roster | null, cat: Catalog, playerId: string, action: Action,
 ): GameState {
-  if (roster && !mayDispatch(roster, playerId, false, game, action)) return game;
+  // A crafted or stale action must never take the host down or replace its state.
+  if (!action || typeof action !== 'object' || typeof (action as { t?: unknown }).t !== 'string') return game;
+  try {
+    if (roster && !mayDispatch(roster, playerId, false, game, action)) return game;
+    return applyRemoteChecked(game, cat, action);
+  } catch (e) {
+    console.warn('Remote action rejected:', action, e);
+    return game;
+  }
+}
+
+function applyRemoteChecked(game: GameState, cat: Catalog, action: Action): GameState {
   // Face-down monster tokens reach clients as '?': the hero engages "a token", the
   // host resolves which one (the first engageable foe).
   if (action.t === 'engage' && action.monsterId === HIDDEN) {
@@ -27,6 +38,7 @@ export function applyRemoteAction(
     if (!first) return game;
     action = { ...action, monsterId: first };
   }
+  if (action.t === 'tradeFavor' && !(Number.isInteger(action.n) && action.n > 0 && action.n < 100)) return game;
   return applyAction(game, cat, action);
 }
 
@@ -36,7 +48,13 @@ export function claimRole(
 ): Roster {
   // A player is locked to one side: Sauron or heroes, never both (several heroes are fine).
   if (!release && roster && conflictsWithHeldSide(roster, playerId, role)) return roster;
-  return claimSeatShared(roster, allRoles(game), playerId, name, role, release);
+  const roles = allRoles(game);
+  if (typeof role !== 'string' || !roles.includes(role)) return roster ?? claimSeatShared(null, roles, playerId, name, role, true);
+  const seat = roster?.[role];
+  // Only an open seat can be taken, and only its holder can release it.
+  if (!release && seat && seat.kind === 'human' && seat.playerId !== playerId) return roster!;
+  if (release && seat && !(seat.kind === 'human' && seat.playerId === playerId)) return roster!;
+  return claimSeatShared(roster, roles, playerId, name.slice(0, 40), role, release);
 }
 
 /** True when claiming `role` would give `playerId` both Sauron and a hero. */

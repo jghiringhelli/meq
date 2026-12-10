@@ -81,7 +81,7 @@ function applyTrainingPick(
   hero.trainedCount += 1;
   hero.training += 1;
   log(state, 'hero-training', heroId,
-    `training: keeps ${cat.combatCards[keep]?.name ?? keep}${toss !== undefined ? `, discards ${cat.combatCards[toss]?.name ?? toss}` : ''}`);
+    `training: keeps 1 card${toss !== undefined ? ', discards 1' : ''}`);
   if (remaining > 0) queueTrainingDraw(state, cat, heroId, remaining);
 }
 

@@ -60,6 +60,21 @@ describe('multiplayer — host-authoritative flow (1 Sauron host + 3 hero client
     expect(t.roster[heroes[2]]).not.toMatchObject({ playerId: 'p2' });
   });
 
+  it('rejects seat theft, unknown roles and crafted actions', () => {
+    const t = new Table();
+    const heroes = t.game.heroes.map((h) => h.id);
+    t.claim('p1', 'Ann', heroes[0]);
+    t.claim('p2', 'Bo', heroes[0]);
+    expect(t.roster[heroes[0]]).toMatchObject({ playerId: 'p1' });
+    t.claim('p2', 'Bo', 'not-a-role');
+    expect(Object.keys(t.roster)).not.toContain('not-a-role');
+    t.claim('p2', 'Bo', heroes[0], true);
+    expect(t.roster[heroes[0]]).toMatchObject({ playerId: 'p1' });
+    for (const bad of [{ t: 'pwn', evil: true }, null, { t: 'tradeFavor', heroId: heroes[0], toId: heroes[1], n: NaN }]) {
+      expect(applyRemoteAction(t.game, t.roster, cat, 'p1', bad as never)).toBe(t.game);
+    }
+  });
+
   it('seats a Sauron host and three hero players, each owning their hero', () => {
     const t = new Table();
     const heroes = t.game.heroes.map((h) => h.id);

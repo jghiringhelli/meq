@@ -42,10 +42,11 @@ const roleLabel = (cat: Catalog, role: string) =>
   role === SAURON_ROLE ? 'Sauron' : (cat.heroes[role]?.name ?? role);
 
 /** In-game panel: shows the game code, seated players, and role controls. */
-export function NetPanel({ net, state, cat, roster, onClaim, onKick }: {
+export function NetPanel({ net, state, cat, roster, onClaim, onKick, onLeave }: {
   net: Net; state: GameState; cat: Catalog; roster: Roster | null;
   onClaim: (role: string, release: boolean) => void;
   onKick: (playerId: string) => void;
+  onLeave: () => void;
 }) {
   if (net.role === 'off') return null;
   const roles = allRoles(state);
@@ -116,7 +117,7 @@ export function NetPanel({ net, state, cat, roster, onClaim, onKick }: {
         })}
       </div>
 
-      <button className="ghost tiny" onClick={net.leave}>Leave game</button>
+      <button className="ghost tiny" onClick={onLeave}>Leave game</button>
     </section>
   );
 }
