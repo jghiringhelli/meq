@@ -155,14 +155,14 @@ export function sauronBeginAction(state: GameState, cat: Catalog, track: EyeTrac
 
 /** Human Draw action: keep one of the drawn Plot cards; the rest go to the
  *  bottom of the Plot deck (with at most 2 drawn there is no order to choose). */
-export function sauronKeepDrawnPlot(state: GameState, cat: Catalog, plotId: string): GameState {
+export function sauronKeepDrawnPlot(state: GameState, _cat: Catalog, plotId: string): GameState {
   const p = state.sauronPending;
   if (state.phase !== 'SauronMinions' || p?.track !== 'draw' || !p.drawnPlots?.includes(plotId)) return state;
   const s = clone(state);
   s.sauron.plotHand!.push(plotId);
   s.sauron.plotDeck!.push(...p.drawnPlots.filter((id) => id !== plotId));
   s.sauronPending = undefined;
-  log(s, 'sauron', 'Sauron', `keeps ${cat.plots.find((x) => x.id === plotId)?.name ?? plotId} and returns the other drawn Plot card(s) to the bottom of the deck`);
+  log(s, 'sauron', 'Sauron', `keeps one Plot card and returns the other drawn Plot card(s) to the bottom of the deck`);
   return s;
 }
 
@@ -442,7 +442,7 @@ export function sauronMoveFigure(
   q.moved = [...(q.moved ?? []).filter((k) => k !== `${kind}:${id}@${from}`), `${kind}:${id}@${to}`];
   spendCommand(s);
   const name = kind === 'monster' ? cat.monsters[id]?.name : cat.minions[id]?.name;
-  log(s, 'sauron', 'Sauron', `moves ${name ?? id} to ${to}`);
+  log(s, 'sauron', 'Sauron', `moves ${kind === 'monster' ? 'a face-down token' : (name ?? id)} to ${to}`);
   return s;
 }
 

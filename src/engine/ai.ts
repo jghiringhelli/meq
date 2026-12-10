@@ -436,11 +436,11 @@ export function eyeSpawnMonsterOnce(s: GameState, cat: Catalog, log?: (msg: stri
     if (token !== null) {
       if (token === 'blank') {
         (s.map.rumorsAt ||= {})[guard.seat] = (s.map.rumorsAt[guard.seat] ?? 0) + 1;
-        log?.(`plants a face-down token at ${guard.seat} — a false rumor (blank)`);
+        log?.(`plants a face-down token at ${guard.seat}`);
         return true;
       }
       (s.map.monstersAt[guard.seat] ||= []).push(token);
-      log?.(`fields ${cat.monsters[token].name} at ${guard.seat}`);
+      log?.(`plants a face-down token at ${guard.seat}`);
       return true;
     }
   }
@@ -458,11 +458,11 @@ export function eyeSpawnMonsterOnce(s: GameState, cat: Catalog, log?: (msg: stri
     if (token === null) continue;
     if (token === 'blank') {
       (s.map.rumorsAt ||= {})[seat] = (s.map.rumorsAt[seat] ?? 0) + 1;
-      log?.(`plants a face-down token near ${h.id} at ${seat} — a false rumor (blank)`);
+      log?.(`plants a face-down token near ${h.id} at ${seat}`);
       return true;
     }
     (s.map.monstersAt[seat] ||= []).push(token);
-    log?.(`fields ${cat.monsters[token].name} at ${seat} (near ${h.id})`);
+    log?.(`plants a face-down token near ${h.id} at ${seat}`);
     return true;
   }
   return false;

@@ -249,7 +249,9 @@ export default function App() {
     // Pause the AI hero driver ONLY for the decisions a human Sauron must make;
     // every other pending (hero choices, combat, encounters) is resolved inside
     // advanceHeroSide, so it must be allowed to run to reach/resume them.
-    if (state.pendingCombatOrPeril || state.pendingPerilPick || state.pendingFinaleChampion || state.pendingShadowReaction || state.pendingTree) return;
+    if (state.pendingCombatOrPeril || state.pendingPerilPick || state.pendingFinaleChampion || state.pendingShadowReaction) return;
+    // Hero card decisions of an AI hero are resolved inside the driver; only Sauron's or a human hero's pause it.
+    if (state.pendingTree && (state.pendingTree.actor === 'sauron' || !isAiHero(state.pendingTree.heroId))) return;
     // The interactive Setup influence placement precedes turn 1 entirely —
     // don't let the hero AI race ahead while a human Sauron is still laying
     // out the starting board.
@@ -315,11 +317,18 @@ export default function App() {
     catch { /* error surfaced via net.error */ }
   }, [net]);
 
+  // Drop transient per-game UI state whenever the game is replaced or abandoned, so an old
+  // game's prompt can never be applied to the next one.
+  const resetTransient = useCallback(() => {
+    setHeroPanel(null); setSauronReport(null); setTravelTo(null); setSauronMoveFigureSel(null);
+    lastActLogLen.current = -1;
+  }, []);
+
   const leaveNet = useCallback(() => {
     net.leave();
     setRoster(null);
-    if (net.role === 'client') setState(null);
-  }, [net]);
+    if (net.role === 'client') { setState(null); resetTransient(); }
+  }, [net, resetTransient]);
 
   // Several games can be saved at once; starting a new one never deletes another.
   const requestNewGame = useCallback(() => { setSetup(true); }, []);
@@ -327,10 +336,12 @@ export default function App() {
   // Delete the CURRENT game's save and return to the start screen.
   const deleteGame = useCallback(() => {
     if (!window.confirm('Delete the current game? This cannot be undone.')) return;
+    if (net.role !== 'off') leaveNet();
     deleteSavedGame(seed);
     setState(null);
+    resetTransient();
     setSetup(false);
-  }, [seed]);
+  }, [seed, net, leaveNet, resetTransient]);
 
   const deleteSave = useCallback((sv: number) => {
     if (!window.confirm('Delete this saved game? This cannot be undone.')) return;
@@ -341,10 +352,12 @@ export default function App() {
   // Leave the board for the main menu WITHOUT deleting anything — the game
   // is still autosaved and listed under "Saved games".
   const backToMenu = useCallback(() => {
-    if (net.role === 'client') net.leave();
+    if (net.role === 'host' && !window.confirm('Leaving the board ends the online session for everyone connected. Continue?')) return;
+    if (net.role !== 'off') leaveNet();
     setState(null);
+    resetTransient();
     setSetup(false);
-  }, [net]);
+  }, [net, leaveNet, resetTransient]);
 
   // Refresh the saved-games list whenever the start screen is shown.
   useEffect(() => { if (!state) setSaves(listSavedGames()); }, [state]);
@@ -811,10 +824,10 @@ export default function App() {
       <main className="app-main play-layout">
         <Board
           state={state} cat={cat}
-          moveTargets={pendingMoveTree ? pendingMoveTargets.map((x) => x.loc) : (ambush ? [] : moves.map((m) => m.to))}
-          onMove={pendingMoveTree ? doPendingMove : (inHeroActions && !ambush ? doMove : undefined)}
+          moveTargets={pendingMoveTree ? pendingMoveTargets.map((x) => x.loc) : (ambush || !iControlHero(activeHero.id) ? [] : moves.map((m) => m.to))}
+          onMove={pendingMoveTree ? doPendingMove : (inHeroActions && !ambush && iControlHero(activeHero.id) ? doMove : undefined)}
           moveHints={pendingMoveTree || ambush || !seesHeroMission ? undefined : moveHints}
-          consultable={econ.characters} consultDisabled={!inHeroActions || activeHero.actionsRemaining <= 0 || ambush}
+          consultable={econ.characters} consultDisabled={!inHeroActions || activeHero.actionsRemaining <= 0 || ambush || !iControlHero(activeHero.id)}
           onConsult={doConsult}
           sauronView={iControlSauron}
           placeInfluenceTargets={placeInfluenceTargets}
@@ -843,7 +856,7 @@ export default function App() {
             )}
             {net.role !== 'off' && (
               <Collapsible id="net" icon="🌐" label="Online" summary={netSummary} open={isPanelOpen('net')} onToggle={togglePanel} dir="col">
-                <NetPanel net={net} state={state} cat={cat} roster={roster} onClaim={handleClaim} onKick={net.kick} />
+                <NetPanel net={net} state={state} cat={cat} roster={roster} onClaim={handleClaim} onKick={net.kick} onLeave={leaveNet} />
               </Collapsible>
             )}
             <Collapsible id="turncycle" icon="🔄" label="Turn order" summary={turnCycleSummary} open={isPanelOpen('turncycle')} onToggle={togglePanel} dir="col">

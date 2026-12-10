@@ -115,7 +115,7 @@ export function actionRole(state: GameState, action: Action): RoleId | 'flow' {
       return activeRole(state);
     default: {
       const _exhaustive: never = action;
-      return _exhaustive;
+      throw new Error(`Unknown action ${JSON.stringify((_exhaustive as { t?: unknown })?.t)}`);
     }
   }
 }

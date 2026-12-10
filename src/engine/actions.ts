@@ -151,7 +151,7 @@ export function applyAction(state: GameState, cat: Catalog, action: Action): Gam
     case 'sauronEndActionStep': return sauronEndActionStep(state, cat);
     default: {
       const _exhaustive: never = action;
-      return _exhaustive;
+      throw new Error(`Unknown action ${JSON.stringify((_exhaustive as { t?: unknown })?.t)}`);
     }
   }
 }

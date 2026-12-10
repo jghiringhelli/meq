@@ -40,10 +40,13 @@ export function getUserArt(): Map<string, string> | null {
 /** Swap a served /dev-assets/art URL for the user's matching blob url when one
  *  is loaded; otherwise return the URL unchanged (empty stays empty). */
 function withUserArt(url: string): string {
-  if (!userArtIndex || !url) return url;
+  if (!url) return url;
+  // The public build ships no art: without a matching user file, fall back to text (no broken images / 404s).
+  const fallback = import.meta.env.PROD ? '' : url;
+  if (!userArtIndex) return fallback;
   let file = url.slice(url.lastIndexOf('/') + 1);
   try { file = decodeURIComponent(file); } catch { /* keep the raw basename */ }
-  return matchExpected(file, userArtIndex) ?? url;
+  return matchExpected(file, userArtIndex) ?? fallback;
 }
 
 /** Every distinct art filename the game can reference (manifest basenames),

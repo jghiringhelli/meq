@@ -21,3 +21,23 @@ Found in the pre-beta fidelity audit and not fixed yet. Reports and PRs welcome.
 ## UI
 - Secret mission progress is shown (fulfilled right now / not yet). Finale champion is chosen by a human hero team; disabled action buttons explain why on hover.
 - Local play has one human side; "hot-seat" (two humans) is done online, so there is no "pass device" screen. `docs/ui.md` may be outdated.
+
+## Pre-launch audit (not fixed yet; rules changes await owner approval)
+Found by an independent read-only review. Each item compares printed card/rule text with the code.
+- Event spawn scope: Stone Figures in the Trollshaws and Warrior of the Lidless Eye place monsters at the hero's location instead of the printed regions/locations.
+- A monster token stays on the map if the hero does not win the combat; the rulebook discards it either way.
+- Monster-token piles are never refilled from discards.
+- Influence extension cap uses the printed maximum instead of the current Stronghold influence.
+- Boromir's Dream gives favor to every hero and advances the marker once per hero.
+- "Place 1 favor in X" events (Dunadan Guards the Shire, Brand Becomes King of Dale, Commander of Edoras) give the favor to the hero instead of the board.
+- Several events are incomplete or mis-scoped: From Argonath to the Sea, Eowyn Sister-Daughter, The Trees of Fangorn, The Foe-Hammer, He Has At Least Heard.
+- "Sauron choose one hero" events always pick the first active hero.
+- Minion healing is full instead of up to 4, and ignores heroes at the location.
+- His Arm Has Grown Long never triggers a Peril; Gothmog's aura is not counted by `isPerilous` for hero encounters.
+- Combat edge cases: flee is checked before defeat, simultaneous 0 life favors the hero, Roar can cancel "cannot be canceled" cards, Enraged cap is applied before later damage.
+- Other minor items: Shadow Pool 4x-stage cap on card gains, Grievous Loss timing, Endure shuffling, hero choosing which damage card to take.
+
+## Network
+- Peer identity is a client-chosen persistent id (no session token): treat online games as friends-only. A client cannot take another player's open seat, release it, or send malformed actions, but a determined peer who knows another player's id could impersonate them.
+- The bug-report export contains the host's full (unredacted) state.
+- The full redacted state, including the log, is resent on every change.

@@ -165,15 +165,23 @@ export function useGameSession<TState, TAction, TSeat extends string>(
         conn.on('data', (raw) => {
           const msg = raw as M;
           if (msg.type === 'hello') {
+            const hid = (msg as { playerId?: unknown }).playerId;
+            // The host's own id is reserved; a connection may not switch identity.
+            if (typeof hid !== 'string' || !hid || hid.length > 64 || hid === 'host') return;
+            const bound = connToPersonaRef.current.get(conn.peer);
+            if (bound && bound !== hid) return;
+            msg.name = String(msg.name ?? '').slice(0, 40) || 'Player';
             personaToConnRef.current.set(msg.playerId, conn.peer);
             connToPersonaRef.current.set(conn.peer, msg.playerId);
             setPeers((p) => [...p.filter((x) => x.playerId !== msg.playerId), { playerId: msg.playerId, name: msg.name }]);
             cbsRef.current.onJoin?.(msg.playerId, msg.name);
           } else if (msg.type === 'action') {
-            const pid = connToPersonaRef.current.get(conn.peer) ?? conn.peer;
+            const pid = connToPersonaRef.current.get(conn.peer);
+            if (!pid) return; // must say hello first
             cbsRef.current.onRemoteAction?.(pid, msg.action);
           } else if (msg.type === 'claim' || msg.type === 'release') {
-            const pid = connToPersonaRef.current.get(conn.peer) ?? conn.peer;
+            const pid = connToPersonaRef.current.get(conn.peer);
+            if (!pid) return;
             const name = peersNameOf(pid);
             cbsRef.current.onClaim?.(pid, name, msg.seat, msg.type === 'release');
           }
@@ -187,6 +195,8 @@ export function useGameSession<TState, TAction, TSeat extends string>(
             // (now-closed) connection — a fast reconnect may already have
             // registered a newer one via a fresh 'hello'.
             if (personaToConnRef.current.get(pid) === conn.peer) personaToConnRef.current.delete(pid);
+            // A fast reconnect already owns this persona: the stale close must not evict it.
+            if (personaToConnRef.current.has(pid)) return;
             setPeers((p) => p.filter((x) => x.playerId !== pid));
             cbsRef.current.onLeave?.(pid);
           }

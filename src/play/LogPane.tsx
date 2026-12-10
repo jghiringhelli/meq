@@ -26,8 +26,11 @@ export default function LogPane({ state, revealSide = 'both' }: {
   const [filter, setFilter] = useState<string>('All');
   const filtered = useMemo(() => {
     const pred = GROUPS[filter] ?? GROUPS.All;
-    return state.log.filter((e) => pred(e.type)).slice(-60).reverse();
-  }, [state.log, filter]);
+    // A Sauron viewer must not read the heroes' dealt starting hands off the setup lines.
+    const hide = revealSide === 'Sauron' && !state.winner;
+    return state.log.filter((e) => pred(e.type)).slice(-60).reverse()
+      .map((e) => (hide && e.type === 'setup' ? { ...e, detail: e.detail.replace(/ cards: .*$/, ' cards.') } : e));
+  }, [state.log, filter, revealSide, state.winner]);
   return (
     <div className="log-pane">
       <div className="log-title">
