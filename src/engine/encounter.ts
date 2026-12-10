@@ -16,13 +16,13 @@ import type {
 } from './types';
 import { STORY_FINALE } from './types';
 import { placeCharacterUnique } from './characters';
-import { clamp, grantTraining, raiseAttribute, bestStatToRaise, clone, defeatHero, gameStage } from './mechanics';
+import { addShadowPool, clamp, grantTraining, raiseAttribute, bestStatToRaise, clone, defeatHero, gameStage } from './mechanics';
 import { dealHeroDamage, heroDefeated, recoverHero, syncLife, handIntoLife } from './heroLife';
 import { log } from './log';
-import { addCardInfluence, removeInfluenceAt, subRegionInfluenceTotal, influenceAt, isHaven, monsterPlaceable, graphDistance } from './influence';
+import { addCardInfluence, removeInfluenceAt, subRegionInfluenceTotal, influenceAt, isHaven, isPerilous, monsterPlaceable, graphDistance } from './influence';
 import { adjacentLocations, reserveMinions } from './sauronPlay';
-import { drawMonsterToken } from './ai';
-import { drawPlots, drawShadow } from './sauronmech';
+import { drawMonsterToken, discardMonsterTokens } from './ai';
+import { drawPlots, drawShadow, maybeDrawPeril } from './sauronmech';
 import { placeFavorToken } from './economy';
 import { nextInt, shuffle } from './rng';
 import {
@@ -123,6 +123,7 @@ export function evalCond(s: GameState, cat: Catalog, heroId: HeroId, c: Cond): b
     const st = s.story.sauron ?? { yellow: 0, red: 0, black: 0 };
     return st.yellow <= st.red && st.yellow <= st.black;
   }
+  if (c.cmp === 'firstActiveHero') return s.heroes.find((h) => h.status === 'active')?.id === heroId;
   if (c.cmp === 'plotActive') {
     return (s.sauron.activePlots ?? []).some((p) => p.eventId === c.plot);
   }
@@ -293,12 +294,24 @@ export function planEncounter(
         const d = sauronPick('Choose a Plot card to discard from your hand:', distinct.map((id) => cat.plots.find((p) => p.id === id)?.name ?? id));
         return d === null ? 'pending' : [{ op: 'discardPlotId', id: distinct[d] }];
       }
+      case 'foeHammer': {
+        const locs = Object.keys(s.sauron.locationInfluence ?? {}).filter((l) => influenceAt(s, l) > 0);
+        if (locs.length <= 1) return null;
+        const d = pickOne('Place Gandalf in which location containing influence?', locs.map((l) => cat.locations[l]?.name ?? l));
+        return d === null ? 'pending' : [{ op: 'foeHammerAt', location: locs[d] }];
+      }
+      case 'moveMinionTo': {
+        const dest = findLocation(cat, atom.location);
+        if (!humanSauron || !dest || (s.map.heroesAt[dest]?.length ?? 0) > 0) return null;
+        const mins = Object.entries(s.map.minionsAt ?? {}).filter(([l]) => l !== dest).flatMap(([, ids]) => ids);
+        if (!mins.length) return [];
+        const d = sauronPick(`Move a minion to ${cat.locations[dest]?.name ?? dest}?`, [...mins.map((m) => cat.minions[m]?.name ?? m), 'No minion']);
+        if (d === null) return 'pending';
+        return d >= mins.length ? [] : [{ op: 'moveMinionToId', location: dest, minion: mins[d] }];
+      }
       case 'spawnMonster': {
-        if (!atom.scope || !humanSauron) return null;
-        const region = heroRegion(s, cat, heroId);
-        const pool = (Object.keys(cat.locations) as string[]).filter((l) =>
-          l !== hero.location && monsterPlaceable(s, l, cat)
-          && (atom.scope !== 'heroRegion' || cat.locations[l].regionColor === region));
+        if (!atom.scope || atom.scope === 'gothmogAdj' || !humanSauron) return null;
+        const pool = spawnTargets(s, cat, hero.location, atom.scope);
         if (pool.length <= 1) return null;
         for (let i = 0; i < atom.n && pool.length; i++) {
           const d = sauronPick(`Place monster token ${i + 1} of ${atom.n} on which location?`, pool.map((l) => cat.locations[l]?.name ?? l));
@@ -501,6 +514,23 @@ function findRegion(cat: Catalog, name: string): string | null {
   return null;
 }
 
+function gothmogLocations(s: GameState, cat: Catalog): LocationId[] {
+  return Object.entries(s.map.minionsAt ?? {})
+    .filter(([, ids]) => ids.some((id) => cat.minions[id]?.effectKey === 'minion-perilous-aura'))
+    .map(([l]) => l as LocationId);
+}
+
+/** Legal locations for a scoped monster-token placement (never where a hero stands). Stone Figures
+ *  may use ANY Rhudaur (Purple) location — influence is not a prerequisite. */
+function spawnTargets(s: GameState, cat: Catalog, heroLoc: LocationId, scope: 'heroRegion' | 'normal' | 'rhudaur'): LocationId[] {
+  const here = cat.locations[heroLoc]?.regionColor;
+  return (Object.keys(cat.locations) as LocationId[]).filter((l) => {
+    if (l === heroLoc) return false;
+    if (scope === 'rhudaur') return cat.locations[l].regionColor === 'Purple' && !isHaven(cat, l) && (s.map.heroesAt[l]?.length ?? 0) === 0;
+    return monsterPlaceable(s, l, cat) && (scope !== 'heroRegion' || cat.locations[l].regionColor === here);
+  });
+}
+
 /** Apply one atom to the hero / board. Mutates `s`. Returns a short log tag. */
 export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom): string {
   const hero = s.heroes.find((x) => x.id === heroId)!;
@@ -525,7 +555,7 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
       return `banked ${n} favor`;
     }
     case 'discardAllCorruption': { const r = discardAllCorruptionCards(s, cat, hero.id); return `-${r} corruption (all)`; }
-    case 'addInfluence': { const n = atom.per === 'corruptionOnHero' ? atom.n * hero.corruption : atom.n; s.sauron.influence += n; return `+${n} shadow influence`; }
+    case 'addInfluence': { const n = atom.per === 'corruptionOnHero' ? atom.n * hero.corruption : atom.n; return `+${addShadowPool(s, n)} shadow influence`; }
     case 'removeInfluence': s.sauron.influence = Math.max(0, s.sauron.influence - atom.n); return `-${atom.n} shadow influence`;
     case 'discardRegionInfluence': {
       // Heroes clearing influence: strip the hero's own location first, then
@@ -590,7 +620,7 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
     }
     case 'discardMonsterTokenAt': {
       const arr = s.map.monstersAt[atom.location];
-      if (arr?.length) arr.splice(0, atom.n);
+      if (arr?.length) discardMonsterTokens(s, cat, atom.location, arr.splice(0, atom.n));
       return `discard ${atom.n} monster token at ${cat.locations[atom.location]?.name ?? atom.location}`;
     }
     case 'discardItem': { for (let i = 0; i < atom.n && hero.items.length; i++) hero.items.pop(); return `discard ${atom.n} item`; }
@@ -618,7 +648,7 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
     case 'explore': return `explore ${atom.location}`;
     case 'discardMonsterToken': {
       for (const [loc, arr] of Object.entries(s.map.monstersAt)) {
-        if (cat.locations[loc]?.regionColor === region && arr.length) { arr.splice(0, atom.n); break; }
+        if (cat.locations[loc]?.regionColor === region && arr.length) { discardMonsterTokens(s, cat, loc, arr.splice(0, atom.n)); break; }
       }
       return `discard ${atom.n} monster token`;
     }
@@ -754,12 +784,26 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
       if (atom.scope) {
         // Normal placement: a token from the region's pile onto an influenced, hero-free location
         // (or within 1 space of the Black Serpent); nearest to the hero first.
-        const here = cat.locations[hero.location];
         let placed = 0;
+        if (atom.scope === 'gothmogAdj') {
+          // Warrior of the Lidless Eye: 1 monster token AND 1 influence in each space adjacent to Gothmog.
+          const adj = new Set<LocationId>();
+          for (const g of gothmogLocations(s, cat)) for (const nb of adjacentLocations(cat, g)) adj.add(nb);
+          let inf = 0;
+          for (const loc of adj) {
+            if (isHaven(cat, loc)) continue;
+            inf += addCardInfluence(s, cat, loc, atom.n);
+            if ((s.map.heroesAt[loc]?.length ?? 0) > 0) continue;
+            const token = drawMonsterToken(s, cat, cat.locations[loc].regionId);
+            if (token === null) continue;
+            if (token === 'blank') (s.map.rumorsAt ||= {})[loc] = (s.map.rumorsAt[loc] ?? 0) + 1;
+            else (s.map.monstersAt[loc] ||= []).push(token);
+            placed++;
+          }
+          return adj.size ? `place ${placed} face-down monster token(s) and ${inf} influence next to Gothmog` : 'Gothmog is not on the board';
+        }
         for (let i = 0; i < atom.n; i++) {
-          const targets = (Object.keys(cat.locations) as string[]).filter((l) =>
-            l !== hero.location && monsterPlaceable(s, l, cat)
-            && (atom.scope !== 'heroRegion' || cat.locations[l].regionColor === here?.regionColor));
+          const targets = spawnTargets(s, cat, hero.location, atom.scope);
           if (!targets.length) break;
           targets.sort((a, b) => graphDistance(cat, a, hero.location) - graphDistance(cat, b, hero.location));
           const loc = targets[0];
@@ -782,7 +826,7 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
       return `place ${placed} monster token(s)`;
     }
     case 'placeInfluence': {
-      if (atom.where === 'shadowPool') { s.sauron.influence += atom.n; return `+${atom.n} shadow influence`; }
+      if (atom.where === 'shadowPool') return `+${addShadowPool(s, atom.n)} shadow influence`;
       if (atom.where === 'location') {
         const loc = (atom.location && cat.locations[atom.location]) ? atom.location : hero.location;
         const placed = addCardInfluence(s, cat, loc, atom.n);
@@ -827,6 +871,10 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
       const placed = addCardInfluence(s, cat, loc, atom.n);
       return placed > 0 ? `+${placed} influence on ${cat.locations[loc]?.name ?? loc}` : '';
     }
+    case 'slowNextStory': {
+      s.story.greenSlowNext = (s.story.greenSlowNext ?? 0) + atom.n;
+      return `green marker advances ${atom.n} fewer space(s) next Story step`;
+    }
     case 'advanceMarker': {
       // Cards name a SPECIFIC marker and a whole number of spaces. The track is a
       // direct integer sum that feeds dominance (dominantSide) and the Finale
@@ -860,6 +908,8 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
       // "Treated as if perilous until the end of the hero's turn": no influence is
       // placed; the hero's Encounter Step at this location is skipped instead.
       hero.perilousHere = hero.location;
+      // It is perilous now, so Sauron draws the Peril cards (unless it already was and Peril has been drawn).
+      if (!isPerilous(s, cat, hero.location, statValue(s, cat, heroId, 'wisdom'))) maybeDrawPeril(s, cat, heroId, hero.location, true);
       return 'location treated as perilous until the end of the turn';
     }
     case 'redistributeCorruption': {
@@ -895,8 +945,76 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
       const loc = findLocation(cat, atom.location);
       if (!loc) return '';
       const had = s.map.monstersAt[loc]?.length ?? 0;
-      if (had) s.map.monstersAt[loc] = [];
+      if (had) discardMonsterTokens(s, cat, loc, s.map.monstersAt[loc].splice(0));
       return had ? `removed ${had} monster token(s) from ${cat.locations[loc]?.name ?? loc}` : '';
+    }
+    case 'removeNear': {
+      const center = findLocation(cat, atom.location);
+      if (!center) return '';
+      const scope = [center, ...adjacentLocations(cat, center)];
+      let mon = 0, inf = 0;
+      let wantMon = atom.monsters === 'all' ? Number.MAX_SAFE_INTEGER : (atom.monsters ?? 0);
+      while (wantMon > 0) {
+        const loc = scope.filter((l) => (s.map.monstersAt[l]?.length ?? 0) > 0)
+          .sort((a, b) => s.map.monstersAt[b].length - s.map.monstersAt[a].length)[0];
+        if (!loc) break;
+        const take = atom.monsters === 'all' ? s.map.monstersAt[loc].length : 1;
+        discardMonsterTokens(s, cat, loc, s.map.monstersAt[loc].splice(0, take));
+        mon += take; wantMon -= take;
+      }
+      let wantInf = atom.influence ?? 0;
+      while (wantInf > 0) {
+        const loc = scope.filter((l) => influenceAt(s, l) > 0).sort((a, b) => influenceAt(s, b) - influenceAt(s, a))[0];
+        if (!loc) break;
+        wantInf -= removeInfluenceAt(s, loc, 1); inf++;
+      }
+      return `removed ${mon} monster token(s) and ${inf} influence within 1 space of ${cat.locations[center]?.name ?? center}`;
+    }
+    case 'removeInfluenceAdjacent': {
+      const center = (atom.location && findLocation(cat, atom.location)) || hero.location;
+      let inf = 0;
+      for (const loc of adjacentLocations(cat, center)) inf += removeInfluenceAt(s, loc, atom.n);
+      return `removed ${inf} influence from the spaces adjacent to ${cat.locations[center]?.name ?? center}`;
+    }
+    case 'placeInfluenceAdjacent': {
+      const center = findLocation(cat, atom.location);
+      if (!center) return '';
+      let inf = 0;
+      for (const loc of adjacentLocations(cat, center)) inf += addCardInfluence(s, cat, loc, atom.n);
+      return `+${inf} influence around ${cat.locations[center]?.name ?? center}`;
+    }
+    case 'foeHammer': {
+      const dest = Object.keys(s.sauron.locationInfluence ?? {}).filter((l) => influenceAt(s, l) > 0)
+        .sort((a, b) => (s.map.monstersAt[b]?.length ?? 0) - (s.map.monstersAt[a]?.length ?? 0) || influenceAt(s, b) - influenceAt(s, a))[0];
+      return dest ? applyAtom(s, cat, heroId, { op: 'foeHammerAt', location: dest }) : 'no location contains influence';
+    }
+    case 'foeHammerAt': {
+      placeCharacterUnique(s, 'gandalf', atom.location);
+      const had = s.map.monstersAt[atom.location]?.length ?? 0;
+      if (had) discardMonsterTokens(s, cat, atom.location, s.map.monstersAt[atom.location].splice(0));
+      return `Gandalf placed in ${cat.locations[atom.location]?.name ?? atom.location}; removed ${had} monster token(s)`;
+    }
+    case 'moveMinionTo': {
+      const dest = findLocation(cat, atom.location);
+      if (!dest || (s.map.heroesAt[dest]?.length ?? 0) > 0) return '';
+      const cands = Object.entries(s.map.minionsAt ?? {}).filter(([l]) => l !== dest).flatMap(([l, ids]) => ids.map((id) => ({ id, l })))
+        .sort((a, b) => graphDistance(cat, a.l, dest) - graphDistance(cat, b.l, dest));
+      return cands.length ? applyAtom(s, cat, heroId, { op: 'moveMinionToId', location: dest, minion: cands[0].id }) : 'no minion to move';
+    }
+    case 'moveMinionToId': {
+      for (const [l, ids] of Object.entries(s.map.minionsAt ?? {})) {
+        const i = ids.indexOf(atom.minion);
+        if (i < 0) continue;
+        ids.splice(i, 1);
+        if (!ids.length) delete s.map.minionsAt![l];
+        (s.map.minionsAt![atom.location] ||= []).push(atom.minion);
+        return `${cat.minions[atom.minion]?.name ?? atom.minion} moves to ${cat.locations[atom.location]?.name ?? atom.location}`;
+      }
+      return '';
+    }
+    case 'eventTargetHero': {
+      (s.eventTreeQueue ||= []).unshift({ cardId: atom.cardId, name: atom.name, tree: atom.tree, heroIds: [atom.heroId], sourceKind: 'event' });
+      return `Sauron chooses ${cat.heroes[atom.heroId]?.name ?? atom.heroId}`;
     }
     case 'clearAdjacent': {
       const center = (atom.location && findLocation(cat, atom.location)) || hero.location;
@@ -905,7 +1023,7 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
       for (const loc of scope) {
         inf += removeInfluenceAt(s, loc, Number.MAX_SAFE_INTEGER);
         const had = s.map.monstersAt[loc]?.length ?? 0;
-        if (had) { s.map.monstersAt[loc] = []; mon += had; }
+        if (had) { discardMonsterTokens(s, cat, loc, s.map.monstersAt[loc].splice(0)); mon += had; }
       }
       return `cleared ${inf} influence, ${mon} monster token(s) within 1 space`;
     }
@@ -1175,7 +1293,7 @@ export function drainEventTreeQueue(s: GameState, cat: Catalog): void {
     const heroId = head.heroIds.shift();
     if (!heroId) { q.shift(); continue; }
     stepResolveTree(s, cat, head.tree, {
-      sourceKind: head.sourceKind ?? 'event', cardId: head.cardId, source: `${head.sourceKind ?? 'event'} ${head.name}`, heroId, actor: 'hero',
+      sourceKind: head.sourceKind ?? 'event', cardId: head.cardId, source: `${head.sourceKind ?? 'event'} ${head.name}`, heroId, actor: head.actor ?? 'hero',
     });
   }
   if (q && !q.length) s.eventTreeQueue = undefined;

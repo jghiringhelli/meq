@@ -105,7 +105,7 @@ describe('exact modeling of previously-abstracted cards', () => {
     const thieves = events.find((e) => e.id === 'event-t1-the-thieves-of-tharbad')!;
     expect(atomsIn(thieves.tree)).toContain('sauronMoveCharacter');
     const foe = events.find((e) => e.id === 'event-t2-the-foe-hammer')!;
-    expect(atomsIn(foe.tree)).toContain('clearMonstersAt');
+    expect(atomsIn(foe.tree)).toContain('foeHammer');
     const shire = shadowCards.find((c) => c.id === 'shadow-shire-baggins')!;
     expect(atomsIn(shire.tree)).toContain('advanceMarker');
   });

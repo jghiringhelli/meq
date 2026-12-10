@@ -755,9 +755,8 @@
           {
             "k": "op",
             "atom": {
-              "op": "advanceMarker",
-              "marker": "green",
-              "n": -1
+              "op": "slowNextStory",
+              "n": 1
             }
           }
         ]

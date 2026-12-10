@@ -46,14 +46,15 @@ export function strongholds(cat: Catalog): LocationId[] {
 /** The set of influenced locations that are "in extension" — i.e. reachable,
  *  through a contiguous chain of influenced locations, from a Shadow Stronghold
  *  that itself holds influence. Each returned location also carries the highest
- *  connected stronghold max (its per-location influence cap). */
+ *  connected stronghold influence (its per-location influence cap). */
 export function extension(s: GameState, cat: Catalog): Map<LocationId, number> {
   const inf = (loc: LocationId) => influenceAt(s, loc) > 0;
   const result = new Map<LocationId, number>();
   // Seed a BFS from every stronghold that currently holds influence.
   for (const sh of strongholds(cat)) {
     if (!inf(sh)) continue;
-    const cap = strongholdMax(cat, sh);
+    // The cap is the Stronghold's CURRENT influence (the red number is only its maximum).
+    const cap = Math.min(strongholdMax(cat, sh), influenceAt(s, sh));
     const queue: LocationId[] = [sh];
     const seen = new Set<LocationId>([sh]);
     while (queue.length) {
@@ -169,7 +170,16 @@ export function plotMakesPerilous(s: GameState, loc: LocationId): boolean {
  *  hero's wisdom (rulebook pp. 22–23), it is an inherently Perilous location,
  *  or an active Plot marks it perilous. */
 export function isPerilous(s: GameState, cat: Catalog, loc: LocationId, wisdom: number): boolean {
-  return influenceAt(s, loc) > wisdom || !!cat.locations[loc]?.perilous || plotMakesPerilous(s, loc);
+  return influenceAt(s, loc) > wisdom || !!cat.locations[loc]?.perilous || plotMakesPerilous(s, loc) || nearGothmog(s, cat, loc);
+}
+
+/** True if loc is at or adjacent to a Gothmog minion (his perilous aura). */
+export function nearGothmog(s: GameState, cat: Catalog, loc: LocationId): boolean {
+  const gothmogLocs = Object.entries(s.map.minionsAt ?? {})
+    .filter(([, ids]) => ids.some((id) => cat.minions[id]?.effectKey === 'minion-perilous-aura'))
+    .map(([l]) => l);
+  if (!gothmogLocs.length) return false;
+  return gothmogLocs.includes(loc) || neighbors(cat, loc).some((n) => gothmogLocs.includes(n));
 }
 
 /** Enforce the structural rules after the board changes (esp. after the Hero

@@ -446,19 +446,33 @@ export function sauronMoveFigure(
   return s;
 }
 
-/** Minions on the board that have taken damage (healable). */
+/** Minions on the board that have taken damage and may be healed (a minion on
+ *  the same location as a hero may not be healed). */
 export function woundedMinions(s: GameState, cat: Catalog): MinionId[] {
   const hp = s.map.minionHealth ?? {};
-  const onBoard = new Set(Object.values(s.map.minionsAt ?? {}).flat());
-  return Object.keys(hp).filter((id) => onBoard.has(id) && hp[id] < (cat.minions[id]?.health ?? 0));
+  const healable = new Set<string>();
+  for (const [loc, ids] of Object.entries(s.map.minionsAt ?? {})) {
+    if ((s.map.heroesAt[loc]?.length ?? 0) > 0) continue;
+    for (const id of ids) healable.add(id);
+  }
+  return Object.keys(hp).filter((id) => healable.has(id) && hp[id] < (cat.minions[id]?.health ?? 0));
 }
 
-/** Heal command: fully restore a wounded minion (clears its carried damage). */
+/** Remove up to 4 damage tokens from a minion (rulebook: Heal Minion). Returns
+ *  false when it is not a legal target. */
+export function healMinionUpTo4(s: GameState, cat: Catalog, minionId: MinionId): boolean {
+  if (!woundedMinions(s, cat).includes(minionId)) return false;
+  const full = cat.minions[minionId]?.health ?? 0;
+  const healed = Math.min(full, (s.map.minionHealth![minionId] ?? full) + 4);
+  if (healed >= full) delete s.map.minionHealth![minionId]; else s.map.minionHealth![minionId] = healed;
+  return true;
+}
+
+/** Heal command: remove up to 4 damage tokens from a wounded minion that has no hero at its location. */
 export function sauronHealMinion(state: GameState, cat: Catalog, minionId: MinionId): GameState {
   if (!canCommandFree(state)) return state;
   const s = clone(state);
-  if (!s.map.minionHealth || s.map.minionHealth[minionId] === undefined) return state;
-  delete s.map.minionHealth[minionId];
+  if (!healMinionUpTo4(s, cat, minionId)) return state;
   spendCommand(s);
   log(s, 'sauron', 'Sauron', `heals ${cat.minions[minionId]?.name ?? minionId}`);
   return s;

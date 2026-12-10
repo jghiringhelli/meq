@@ -83,7 +83,8 @@ export function checkInvariants(s: GameState, cat: Catalog): string[] {
     const bag = cat.monsterBags[r];
     if (!bag) { v.push(`monster pile for unknown region '${r}'`); continue; }
     const cap = bag.blanks + bag.tokens.reduce((n, t) => n + t.count, 0);
-    if (pile.length > cap) v.push(`monster pile '${r}' larger (${pile.length}) than bag capacity ${cap}`);
+    const disc = s.sauron.monsterBagDiscards?.[r]?.length ?? 0;
+    if (pile.length + disc > cap) v.push(`monster pile '${r}' larger (${pile.length}+${disc} discarded) than bag capacity ${cap}`);
     for (const e of pile) if (e !== 'blank' && !cat.monsters[e]) v.push(`invalid token '${e}' in pile '${r}'`);
   }
 

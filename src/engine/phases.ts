@@ -11,10 +11,11 @@ import { log } from './log';
 import { shuffle } from './rng';
 import { applyOps } from './noncombat';
 import { planEncounter, applyAtoms, autoResolveTree, treeActorIsHuman, statValue, revealMonsters, drainEventTreeQueue, type PlanResult } from './encounter';
-import { eyePlaceInfluenceOnce, eyeSpawnMonsterOnce } from './ai';
+import { eyePlaceInfluenceOnce, eyeSpawnMonsterOnce, discardMonsterTokens } from './ai';
 import { evalMission, minionsInPlay } from './missions';
 import { maybeDrawPeril, advancePlots, drawShadow, drawPlots, playShadow, playShadowReaction, raiseShadowReaction, sauronAuto, lateGameReset, eyePlaceToken, eyeTrackYield, eyeState } from './sauronmech';
 import { beginCombat } from './combat';
+import { woundedMinions, healMinionUpTo4 } from './sauronPlay';
 import { influenceAt, clearInfluenceAt, enforceInfluenceRules, isPerilous } from './influence';
 import { tryCompleteQuestsOnExplore, questSubstituteMonster, acceptQuestCard } from './quests';
 import { cleanseAtRest, corruptionRestDefeatSteps, corruptionEncounterDraw, corruptionHandLimit, corruptionTravelCap, corruptionStatPenalty, grantFavor } from './corruption';
@@ -118,6 +119,7 @@ export function heroMove(state: GameState, cat: Catalog, heroId: HeroId, to: Loc
       maybeDrawPeril(s, cat, heroId, to);
     } else {
       s.map.rumorsAt![to] = rumors - 1;
+      discardMonsterTokens(s, cat, to, ['blank']);
       if (s.map.rumorsAt![to] <= 0) delete s.map.rumorsAt![to];
       log(s, 'sauron', 'Sauron', `Combat or Peril: a false rumor is revealed at ${cat.locations[to]?.name ?? to} — the token is discarded`);
     }
@@ -752,7 +754,8 @@ function runSauronRefresh(s: GameState, cat: Catalog): GameState {
   // marker climbs 2 spaces toward the Finale; each of Sauron's story markers
   // advances by the value of every active Plot card feeding it.
   if (s.story.turn > 1) {
-    s.story.sauronProgress += 2;
+    s.story.sauronProgress += Math.max(0, 2 - (s.story.greenSlowNext ?? 0));
+    s.story.greenSlowNext = undefined;
     const st = s.story.sauron;
     if (st) {
       for (const ap of s.sauron.activePlots ?? []) {
@@ -862,7 +865,26 @@ function runSauronEvents(s: GameState, cat: Catalog): GameState {
     if (eventDeckPlotFor(cat, e) || eventQuestLocation(cat, e)) continue; // lasting plot / event quest: resolved when a hero Explores its location
     if (e.tree && (e.tree as any).k && (e.tree as any).k !== 'none') {
       const active = s.heroes.filter((x) => x.status === 'active');
+      const sauronPicks = /\bSauron choose (one|a) hero\b/i.test(e.text ?? '');
       const targets = /\beach hero\b/i.test(e.text ?? '') ? active : active.slice(0, 1);
+      if (sauronPicks && active.length > 1) {
+        // Printed: SAURON chooses the hero. A human Sauron picks; the automa picks the most corrupted.
+        const tree = e.tree as any;
+        if (treeActorIsHuman(s, 'sauron')) {
+          (s.eventTreeQueue ||= []).push({
+            cardId: e.id, name: e.name, heroIds: [active[0].id], actor: 'sauron',
+            tree: {
+              k: 'choice', prompt: `${e.name}: Sauron chooses one hero`,
+              options: active.map((h) => ({ label: cat.heroes[h.id]?.name ?? h.id, eff: { k: 'op', atom: { op: 'eventTargetHero', cardId: e.id, name: e.name, heroId: h.id, tree } } })),
+            },
+          });
+        } else {
+          const pick = [...active].sort((a, b) => b.corruption - a.corruption)[0];
+          if (treeActorIsHuman(s, 'hero')) (s.eventTreeQueue ||= []).push({ cardId: e.id, name: e.name, tree, heroIds: [pick.id] });
+          else autoResolveTree(s, cat, pick.id, tree, `event ${e.name}`, 'hero');
+        }
+        continue;
+      }
       if (targets.length) {
         if (treeActorIsHuman(s, 'hero')) {
           (s.eventTreeQueue ||= []).push({
@@ -1238,23 +1260,12 @@ function moveOneMonster(s: GameState, cat: Catalog): boolean {
 /** One command action: fully heal the strongest wounded minion (the Eye favors
  *  the strong). Returns false if no minion is wounded. */
 function healStrongestMinion(s: GameState, cat: Catalog): boolean {
-  const hp = s.map.minionHealth;
-  if (!hp) return false;
   let target: { id: string; str: number } | null = null;
-  for (const [loc, mins] of Object.entries(s.map.minionsAt ?? {})) {
-    void loc;
-    for (const mid of mins) {
-      const cur = hp[mid];
-      const full = cat.minions[mid]?.health ?? 0;
-      if (cur === undefined || cur >= full) continue; // not wounded
-      const str = cat.minions[mid]?.strength ?? 0;
-      if (!target || str > target.str) target = { id: mid, str };
-    }
+  for (const mid of woundedMinions(s, cat)) {
+    const str = cat.minions[mid]?.strength ?? 0;
+    if (!target || str > target.str) target = { id: mid, str };
   }
-  if (!target) return false;
-  const full = cat.minions[target.id]?.health ?? 0;
-  const healed = Math.min(full, (hp[target.id] ?? full) + 4); // a monster command heals up to 4
-  if (healed >= full) delete hp[target.id]; else hp[target.id] = healed;
+  if (!target || !healMinionUpTo4(s, cat, target.id)) return false;
   log(s, 'sauron-ai', 'Sauron', `command: heals ${cat.minions[target.id].name} (up to 4)`);
   return true;
 }

@@ -12,7 +12,7 @@ import { log } from './log';
 import { requestChoice } from './choices';
 import { adjacentLocations } from './sauronPlay';
 import { resolveBout } from './effects';
-import { chooseMonsterCard } from './ai';
+import { chooseMonsterCard, discardMonsterTokens } from './ai';
 import { statValue, stepResolveTree, bestTreeOption, drainEventTreeQueue } from './encounter';
 import { gainCorruption, corruptionCombatStartDiscard, grantFavor } from './corruption';
 import { playShadowReaction, playSpecificShadow, raiseShadowReaction, sauronAuto } from './sauronmech';
@@ -606,11 +606,12 @@ function runBout(s: GameState, cat: Catalog): GameState {
     syncLife(pc.attacker);
   }
 
+  // A combatant brought to 0 is defeated (step 3f) before any Retreat/break-off can take effect.
+  if (pc.defender.life <= 0) return endCombat(s, cat, 'attacker', `${pc.defender.name} defeated`);
+  if (heroDefeated(pc.attacker)) return endCombat(s, cat, 'defender', `${pc.attacker.name} defeated`);
   if (out.escape) {
     return endCombat(s, cat, 'escape', `${out.escape === 'attacker' ? pc.attacker.name : pc.defender.name} broke off the battle`);
   }
-  if (pc.defender.life <= 0) return endCombat(s, cat, 'attacker', `${pc.defender.name} defeated`);
-  if (heroDefeated(pc.attacker)) return endCombat(s, cat, 'defender', `${pc.attacker.name} defeated`);
   pc.round += 1;
   return resumeAfterBout(s, cat);
 }
@@ -656,11 +657,6 @@ function endCombat(s: GameState, cat: Catalog, result: 'attacker' | 'defender' |
   syncLife(hero);
   if (result === 'attacker') {
     // monster or minion removed from the map
-    const arr = s.map.monstersAt[pc.locationId];
-    if (arr) {
-      const i = arr.indexOf(pc.defender.refId as MonsterId);
-      if (i >= 0) arr.splice(i, 1);
-    }
     const marr = s.map.minionsAt?.[pc.locationId];
     if (marr) {
       const i = marr.indexOf(pc.defender.refId);
@@ -739,15 +735,19 @@ function endCombat(s: GameState, cat: Catalog, result: 'attacker' | 'defender' |
       playShadowReaction(s, cat, 'hero-defeated', { heroId: hero.id }, (m) => log(s, 'sauron', 'Sauron', m));
     }
   }
-  // A quest's "combat a <Monster> instead of drawing Encounters" foe exists only
-  // for that Explore: if the hero did not defeat it, it does not stay on the board
-  // (he must Explore there again on a later turn to face it).
-  if (result !== 'attacker' && questSubstituteMonster(hero, pc.locationId) === pc.defender.refId) {
+  // Rulebook step 4b: the monster TOKEN is always discarded after combat, whether
+  // or not the hero defeated it (undefeated minions stay on the board).
+  if (!cat.minions[pc.defender.refId]) {
     const here = s.map.monstersAt[pc.locationId];
     const i = here ? here.indexOf(pc.defender.refId as MonsterId) : -1;
     if (here && i >= 0) {
       here.splice(i, 1);
-      log(s, 'combat', hero.id, `${pc.defender.name} (quest foe) leaves the board — Explore ${cat.locations[pc.locationId]?.name ?? pc.locationId} again to face it`);
+      discardMonsterTokens(s, cat, pc.locationId, [pc.defender.refId]);
+      if (result !== 'attacker' && questSubstituteMonster(hero, pc.locationId) === pc.defender.refId) {
+        log(s, 'combat', hero.id, `${pc.defender.name} (quest foe) leaves the board — Explore ${cat.locations[pc.locationId]?.name ?? pc.locationId} again to face it`);
+      } else if (result !== 'attacker') {
+        log(s, 'combat', hero.id, `${pc.defender.name}'s token is discarded`);
+      }
     }
   }
   // A surviving minion keeps the damage it took: persist its remaining health so

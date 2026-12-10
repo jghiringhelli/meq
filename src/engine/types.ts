@@ -187,6 +187,7 @@ export type Cond =
   | { cmp: 'ge' | 'gt' | 'le' | 'lt' | 'eq'; left: Metric; right: Metric }
   | { cmp: 'noCorruption' }
   | { cmp: 'anyHeroCorruptionGeWisdom' }  // any hero holds at least as many Corruption cards as his wisdom
+  | { cmp: 'firstActiveHero' }             // the resolving hero is the first active hero (once-per-card effects of an ach hero event)
   | { cmp: 'yellowClosest' }               // Sauron's yellow marker closest to start
   | { cmp: 'plotActive'; plot: string }    // a specific Plot card (by id) is active
   | { cmp: 'always' };
@@ -237,12 +238,13 @@ export type Atom =
   | { op: 'combatReward'; favor?: number; training?: number } // reward granted only on defeating the forced foe
   | { op: 'placeInfluence'; where: 'region' | 'shadowPool' | 'location' | 'mordor' | 'shire'; n: number; location?: string; each?: boolean; spread?: number; excludeHere?: boolean }
   | { op: 'placeInfluenceAt'; location: string; n: number }                        // Sauron-chosen branch of placeInfluence
-  | { op: 'spawnMonster'; n: number; scope?: 'heroRegion' | 'normal' }             // place N monster tokens near the hero
+  | { op: 'spawnMonster'; n: number; scope?: 'heroRegion' | 'normal' | 'rhudaur' | 'gothmogAdj' }             // place N monster tokens near the hero
   | { op: 'spawnMonsterAt'; location: string }                                      // Sauron-chosen branch of spawnMonster
   | { op: 'advanceMarker'; marker: 'yellow' | 'red' | 'black' | 'green'; n: number } // advance a named story marker n spaces (green = hero clock; n may be negative)
   | { op: 'combatStatMod'; stat: 'strength' | 'agility' | 'fortitude' | 'wisdom'; n: number; per?: 'corruptionOnHero' }
   | { op: 'restrictMovement'; n: number }         // cap the hero's next Travel step
   | { op: 'forcePeril' }                           // treat the hero's location as perilous now
+  | { op: 'slowNextStory'; n: number }            // the green marker advances n fewer spaces during the NEXT Story step
   | { op: 'redistributeCorruption' }              // give a hero 1 Corruption card
   | { op: 'plotPeekReorder' }                      // saruman's-lies: peek top plot, keep on top or bury it
   | { op: 'plotBuryTop' }                          // chosen branch of plotPeekReorder
@@ -254,6 +256,14 @@ export type Atom =
   | { op: 'moveAnywhere' }                          // hero may move to any location (player choice)
   | { op: 'sauronMoveCharacter'; location: string } // Sauron banishes a chosen Character to `location`
   | { op: 'clearMonstersAt'; location: string }     // remove all monster tokens from a named location
+  | { op: 'removeNear'; location: string; monsters?: number | 'all'; influence?: number } // remove tokens within 1 space of a named location
+  | { op: 'removeInfluenceAdjacent'; n: number; location?: string } // remove n influence from EACH location adjacent to the named one (default: the hero)
+  | { op: 'placeInfluenceAdjacent'; n: number; location: string }  // place n influence in each non-Haven location adjacent to the named one
+  | { op: 'foeHammer' }                                             // place Gandalf in a location containing influence, then clear its monster tokens
+  | { op: 'foeHammerAt'; location: string }                         // chosen branch of foeHammer
+  | { op: 'moveMinionTo'; location: string }                        // Sauron may move a minion to a location
+  | { op: 'moveMinionToId'; location: string; minion: string }      // chosen branch of moveMinionTo
+  | { op: 'eventTargetHero'; cardId: string; name: string; heroId: string; tree: EffTree } // Sauron's chosen hero for a Sauron choose one hero event
   | { op: 'clearAdjacent'; location?: string }       // remove all influence + monster tokens within 1 space of location (default: the hero)
   | { op: 'handToLife' }                             // shuffle the hero's whole hand into his life pool
   | { op: 'placeFavorToken'; location: string; n: number } // place N favor tokens on a named location
@@ -524,6 +534,8 @@ export interface SauronState {
   /** #14: per-region remaining monster-token pile (entries are monsterId or
    *  'blank'). Lazily built + reshuffled from the catalog bag when depleted. */
   monsterBagPiles?: Record<string, string[]>;
+  /** Discarded monster tokens per region (entries as in the pile). Reshuffled into the pile when it is depleted. */
+  monsterBagDiscards?: Record<string, string[]>;
   /** The Lidless Eye Action Tracks (rulebook pp.16–19). Each track has three
    *  spaces of DEGRADING yield — Place Influence 6/5/4, Draw 2/2/1, Command
    *  3/2/1. An action covers the leftmost free space (its number is the yield).
@@ -587,6 +599,8 @@ export interface StoryTrack {
    *  no separate `heroMarker` field; a legacy duplicate field used to exist
    *  and was never updated, which silently froze the on-board hero token). */
   sauronProgress: number;
+  /** spaces the green marker loses on the NEXT Story step only (Grievous Loss). */
+  greenSlowNext?: number;
   /** the three Sauron story markers, 0..STORY_FINALE. */
   sauron?: { yellow: number; red: number; black: number };
   /** whether the Finale (endgame Ringwraith combat window) has begun. */
@@ -804,7 +818,7 @@ export interface GameState {
   } | null;
   /** "Each hero…" event trees still owed to the remaining heroes (human hero
    *  decides for each in turn once the previous decision completes). */
-  eventTreeQueue?: { cardId: string; name: string; tree: EffTree; heroIds: HeroId[]; sourceKind?: 'event' | 'shadow' }[];
+  eventTreeQueue?: { cardId: string; name: string; tree: EffTree; heroIds: HeroId[]; sourceKind?: 'event' | 'shadow'; actor?: 'hero' | 'sauron' }[];
   /** locations whose encounter has already been resolved this game. */
   explored: Record<LocationId, boolean>;
   /** #10: per-region Encounter decks + discard piles (keyed by regionGroup,

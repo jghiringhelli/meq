@@ -246,8 +246,8 @@ export function resolveBout(
     }
     return condCancels(src, tgt);
   };
-  const cancelD = wantsCancel(A, D) || !!forceCancel.defender;
-  const cancelA = wantsCancel(D, A) || !!forceCancel.attacker;
+  const cancelD = wantsCancel(A, D) || (!!forceCancel.defender && !D.uncancelable);
+  const cancelA = wantsCancel(D, A) || (!!forceCancel.attacker && !A.uncancelable);
   // Errata: a canceled combat card has final atk/def 0, no ability, and is
   // considered neither melee nor ranged (so it triggers no type-based effects).
   const cancel = (w: Work) => { w.canceled = true; w.spec = null; w.atk = 0; w.def = 0; w.type = ''; };
@@ -315,6 +315,9 @@ export function resolveBout(
   dmgToAttacker += carriedDmg(D, A.type);
   if (A.spec?.retaliate) dmgToDefender += takenA;
   if (D.spec?.retaliate) dmgToAttacker += takenD;
+  // "Cannot be dealt more than N damage this round" covers EVERY source (carried and retaliation too).
+  if (A.spec?.damageCap !== undefined) dmgToAttacker = Math.min(dmgToAttacker, A.spec.damageCap);
+  if (D.spec?.damageCap !== undefined) dmgToDefender = Math.min(dmgToDefender, D.spec.damageCap);
 
   // 7. escape (attacker priority if both qualify)
   let escape: SideKey | undefined;

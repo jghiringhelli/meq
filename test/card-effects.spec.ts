@@ -11,7 +11,7 @@ import { describe, it, expect } from 'vitest';
 import {
   cat, freshGame, shadowCards, plots, events, encounters, perils, combatCards, label,
 } from './helpers';
-import { applyAtom, autoResolveTree, evalMetric, statValue } from '../src/engine/encounter';
+import { applyAtom, applyAtoms, autoResolveTree, evalMetric, planEncounter, statValue } from '../src/engine/encounter';
 import { resolveTrainingChoice } from '../src/engine/mechanics';
 import { addCardInfluence, influenceAt } from '../src/engine/influence';
 
@@ -1084,13 +1084,15 @@ describe('full-card resolution (autoResolveTree)', () => {
     expect(h.corruption).toBe(0);
   });
 
-  it('The Dunadan Guards the Shire (event) — the hero takes the +1 favor branch', () => {
+  it('The Dunadan Guards the Shire (event) — the favor branch places a favor token in the Shire', () => {
     const s = freshGame();
     const h = heroOf(s);
     h.favor = 0;
     const card = events.find((e) => e.id === 'event-t1-the-dunadan-guards-the-shire')!;
-    autoResolveTree(s, cat, h.id, card.tree!, 'test:' + card.id, 'hero');
-    expect(h.favor).toBe(1);
+    const plan = planEncounter(s, cat, h.id, card.tree!, [1]);
+    applyAtoms(s, cat, h.id, plan.atoms, 'test:' + card.id);
+    expect(h.favor).toBe(0);
+    expect(s.map.favorAt?.['the-shire']).toBe(1);
   });
 
   it("Do Not Tempt Me (shadow) — the Eye places influence and the hero loses favor", () => {
@@ -1255,6 +1257,7 @@ describe('meta: op coverage', () => {
     'sauronDrawShadow', 'counterPlot', 'healPer', 'clearAdjacent', 'handToLife', 'placeFavorToken',
     'combatReward', 'redeemGrace', 'removeCharacter', 'damageMinion', 'bankFavor',
     'discardCardId', 'forceMinion', 'commandMinionToHero',
+    'foeHammer', 'moveMinionTo', 'placeInfluenceAdjacent', 'removeInfluenceAdjacent', 'removeNear', 'slowNextStory',
   ]);
 
   it('every op used in the catalog has a focused behavioural test', () => {

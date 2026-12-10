@@ -20,7 +20,7 @@ export {
   sauronPlaceInfluence, sauronExtractInfluence, sauronConfirmInfluence, sauronBankInfluence, canBankInfluence, sauronSpawnMonster, sauronDrawMonsterToken,
   plotLocationChoices,
   sauronMoveFigure, sauronHealMinion, sauronPlayShadow,   setupPlaceInfluence, sauronKeepDrawnPlot, setupExtractInfluence, setupConfirmInfluence, sauronKeepStartingHand, sauronFinishCommand,
-  playablePlots, playableShadow, reserveMinions, monsterTargetsIn, woundedMinions, boardFigures,
+  playablePlots, playableShadow, reserveMinions, monsterTargetsIn, woundedMinions, healMinionUpTo4, boardFigures,
   moveTargets, adjacentLocations, sauronCommandTargets,
 } from './sauronPlay';
 export { legalMoves, moveOptions, validateMovePayment } from './mechanics';
