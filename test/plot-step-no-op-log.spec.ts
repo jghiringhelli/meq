@@ -30,7 +30,7 @@ describe('Plot Step logs a reason when no plot can be played', () => {
     expect(msgs.some((m) => m.includes('slots are full'))).toBe(true);
   });
 
-  it('logs an unplayable-hand breakdown without naming which plot or target', () => {
+  it('logs only that no plot was played, without revealing why or which plot', () => {
     let s = freshGame();
     // Give Sauron a hand plot with an unmet board requirement (needs
     // concentrated influence Sauron has not placed yet) and no Shadow Pool.
@@ -41,7 +41,8 @@ describe('Plot Step logs a reason when no plot can be played', () => {
     const msgs: string[] = [];
     const played = advancePlots(s, cat, false, (m) => msgs.push(m));
     expect(played).toBe(false);
-    expect(msgs.some((m) => m.includes('none playable yet'))).toBe(true);
+    expect(msgs.some((m) => m.includes('plays no plot this turn'))).toBe(true);
+    expect(msgs.some((m) => /requirement|costly|Shadow Pool|card\(s\)/.test(m))).toBe(false);
     expect(msgs.some((m) => m.includes(unmet!.name))).toBe(false);
   });
 });

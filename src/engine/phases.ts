@@ -681,6 +681,7 @@ function heroRally(s: GameState, cat: Catalog): void {
 
 function runHeroRefresh(s: GameState, cat: Catalog): GameState {
   const hero = activeHero(s);
+  s.shadowSkip = undefined;
   s.shadowPlayedThisHeroTurn = false; // new hero activation: reset the once-per-turn window
   if (hero.status === 'active') {
     // Hero Draw step (rulebook p.19): draw a number of NEW cards equal to the

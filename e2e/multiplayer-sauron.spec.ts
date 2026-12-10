@@ -148,10 +148,10 @@ test('a remote client can claim and play Sauron over the network', async ({ brow
     await expect(host.locator('.sauron-panel')).toHaveCount(0);
 
     // The host's generic "Advance phase" button must not be able to silently
-    // steal/auto-play the client's Sauron turn out from under them.
+    // steal/auto-play the client's Sauron turn out from under them: it is greyed out.
     const hostAdvance = host.getByRole('button', { name: /Advance phase/ });
     if (await hostAdvance.isVisible().catch(() => false)) {
-      await hostAdvance.click().catch(() => {});
+      await expect(hostAdvance).toBeDisabled();
     }
     await host.waitForTimeout(200);
     expect((await readMini(host))?.phase).toBe('SauronRefresh');

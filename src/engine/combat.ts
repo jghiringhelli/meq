@@ -801,11 +801,16 @@ function endCombat(s: GameState, cat: Catalog, result: 'attacker' | 'defender' |
  *  `choice` is the id of the card he plays, or null to pass. Passing plays
  *  nothing and does NOT spend his once-per-hero-turn window. A `combat-start`
  *  pause then runs the Preparation step it deferred. */
-export function resolveShadowReaction(state: GameState, cat: Catalog, choice: CardId | null): GameState {
+export function resolveShadowReaction(state: GameState, cat: Catalog, choice: CardId | null, skip?: 'turn' | 'card'): GameState {
   const s = clone(state);
   const pending = s.pendingShadowReaction;
   if (!pending) throw new Error('No pending Shadow reaction');
   s.pendingShadowReaction = null;
+  if (!choice && skip) {
+    const sk = s.shadowSkip ??= { all: false, cards: [] };
+    if (skip === 'turn') sk.all = true;
+    else for (const o of pending.options) if (!sk.cards.includes(o.id)) sk.cards.push(o.id);
+  }
   if (choice) {
     if (!pending.options.some((o) => o.id === choice)) throw new Error(`Illegal Shadow reaction '${choice}'`);
     const target = pending.heroId
@@ -816,7 +821,7 @@ export function resolveShadowReaction(state: GameState, cat: Catalog, choice: Ca
         { resumeCombat: pending.resumeCombat });
     }
   } else {
-    log(s, 'sauron', 'Sauron', `passes the ${pending.window} Shadow window`);
+    log(s, 'sauron', 'Sauron', `passes the ${pending.window} Shadow window${skip === 'turn' ? ' and waives all reactions this hero turn' : skip === 'card' ? ' and waives these cards this hero turn' : ''}`);
   }
   // If the played card paused for an internal Sauron decision, the combat resume
   // (Preparation) is owed once that decision completes — see resolveTreeDecision.

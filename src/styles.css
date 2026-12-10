@@ -669,6 +669,8 @@ button.ghost:hover { opacity: 1; background: #3a2f22; }
   animation: smartGlow 1.6s ease-in-out infinite;
 }
 .smart-next.has-tasks { border-color: #c99a3a; color: #ffdd9e; }
+.smart-next.waiting, .smart-next:disabled, button.primary:disabled { filter: grayscale(1); opacity: 0.5; cursor: not-allowed; animation: none; box-shadow: none; transform: translateX(-50%); }
+button.primary:disabled { transform: none; }
 .smart-next__badge {
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 1.4em; height: 1.4em; padding: 0 0.3em; border-radius: 999px;

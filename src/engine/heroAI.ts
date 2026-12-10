@@ -1106,6 +1106,34 @@ function fightAhead(s: GameState, _hero: HeroState, loc: LocationId): boolean {
     || ((s.map.rumorsAt?.[loc] ?? 0) > 0 && !known);
 }
 
+/** Argalad's Scout with several adjacent locations: look where the hero is headed (the
+ *  first hop of his planned route that holds tokens), else at the biggest pile. */
+function surveyOption(s: GameState, cat: Catalog, opts: { id: string }[]): string {
+  const seat = s.pendingChoice?.seat;
+  const hero = typeof seat === 'number' ? s.heroes[seat] : undefined;
+  const locOf = (id: string) => id.slice('survey:'.length);
+  if (hero) {
+    const plan = planPlotCounter(s, cat, hero);
+    const targets = plan && plan.kind === 'move' ? new Set<LocationId>(plan.plan?.targets ?? []) : null;
+    if (targets && targets.size) {
+      const routes = cardRoutes(s, cat, hero);
+      let best: CardRoute | null = null;
+      for (const t of targets) { const r = routes.get(t); if (r && (!best || r.cost < best.cost)) best = r; }
+      const hit = best?.path.map((p) => opts.find((o) => locOf(o.id) === p)).find(Boolean);
+      if (hit) return hit.id;
+    }
+  }
+  const size = (id: string) => (s.map.monstersAt[locOf(id)]?.length ?? 0) + (s.map.rumorsAt?.[locOf(id)] ?? 0);
+  return [...opts].sort((a, b) => size(b.id) - size(a.id))[0].id;
+}
+
+/** The option an AI hero takes for the pending choice. */
+function aiChoice(s: GameState, cat: Catalog, strat: HeroStrategy, rng: () => number): string {
+  const pc = s.pendingChoice!;
+  if (pc.kind === 'survey' && pc.options.length) return surveyOption(s, cat, pc.options);
+  return strat.combatOption(s, cat, pc.options, rng);
+}
+
 /** Mission-aware play: reads the scenario's hero win condition and biases the
  *  heuristic toward it. For a corruption-cap mission (e.g. Noble Blood) it
  *  avoids needless combat and cleanses aggressively; for monster/minion-cap
@@ -1341,7 +1369,7 @@ export function playoutGame(
   let steps = 0;
   while (!s.winner && steps < maxSteps) {
     steps++;
-    if (s.pendingChoice) { s = resolveChoice(s, cat, strat.combatOption(s, cat, s.pendingChoice.options, rng)); continue; }
+    if (s.pendingChoice) { s = resolveChoice(s, cat, aiChoice(s, cat, strat, rng)); continue; }
     if (s.pendingCombat && !s.pendingTree) { continue; }
     if (s.pendingTree) { s = autoResolvePendingTree(s, cat); continue; }
     if (s.pendingEncounter) {
@@ -1494,7 +1522,7 @@ export function advanceHeroSide(
       if (seat === 'sauron') break; // a human Sauron picks the foe's card
       const heroId = typeof seat === 'number' ? s.heroes[seat]?.id : undefined;
       if (heroId && !isAiHero(heroId)) break; // that hero's own controller decides
-      s = resolveChoice(s, cat, strat.combatOption(s, cat, s.pendingChoice.options, rng)); continue;
+      s = resolveChoice(s, cat, aiChoice(s, cat, strat, rng)); continue;
     }
     if (s.pendingShadowReaction) { break; }
     if (s.pendingTree) {

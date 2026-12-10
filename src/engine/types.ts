@@ -882,6 +882,8 @@ export interface GameState {
    *  hero activation (rule: at most one Shadow card per hero turn). Reset at the
    *  start of each hero activation (runHeroRefresh). */
   shadowPlayedThisHeroTurn?: boolean;
+  /** Reactions a human Sauron waived for the rest of this hero turn: all of them, or specific cards. */
+  shadowSkip?: { all: boolean; cards: string[] };
   /** When set, a non-interactive Sauron plays its hero-turn Shadow reactions
    *  automatically (used by the AI drivers even when humanSide==='Sauron' is a
    *  self-play device). A real human Sauron leaves this unset. */
