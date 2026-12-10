@@ -10,7 +10,7 @@ import {
   claimSeat as claimSeatShared,
   dropPlayer as dropPlayerShared,
 } from 'boardgame-kit/host';
-import { mayDispatch, allRoles, type Roster, type RoleId } from './roles';
+import { mayDispatch, allRoles, rolesOf, SAURON_ROLE, type Roster, type RoleId } from './roles';
 
 /**
  * Apply an action a client submitted. Returns the next game state, or the
@@ -34,7 +34,15 @@ export function applyRemoteAction(
 export function claimRole(
   roster: Roster | null, game: GameState, playerId: string, name: string, role: RoleId, release: boolean,
 ): Roster {
+  // A player is locked to one side: Sauron or heroes, never both (several heroes are fine).
+  if (!release && roster && conflictsWithHeldSide(roster, playerId, role)) return roster;
   return claimSeatShared(roster, allRoles(game), playerId, name, role, release);
+}
+
+/** True when claiming `role` would give `playerId` both Sauron and a hero. */
+export function conflictsWithHeldSide(roster: Roster, playerId: string, role: RoleId): boolean {
+  const mine = rolesOf(roster, playerId);
+  return role === SAURON_ROLE ? mine.some((r) => r !== SAURON_ROLE) : mine.includes(SAURON_ROLE);
 }
 
 /** Free every role a departing/kicked player held (they revert to open → AI). */
