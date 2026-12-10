@@ -45,6 +45,10 @@ interface Props {
   sauronView?: boolean;
   /** Human Sauron: clicking the glowing next space on an Eye track starts that action. */
   onBeginAction?: (track: 'influence' | 'draw' | 'command') => void;
+  /** Locator panel: center the map on `loc` and pulse a ring there (n changes per click so repeats re-fire). */
+  focusLocation?: { loc: string; n: number } | null;
+  /** Locator panel row hover: preview-highlight a location. */
+  previewLocation?: string | null;
 }
 
 const TERRAIN_COLOR: Record<string, string> = {
@@ -97,8 +101,9 @@ const TR_BANDS: Record<string, [number, number][]> = {
 
 interface Chip { key: string; art: string; border: string; count: number; label: string; fill: string; init: string; fit?: 'meet' | 'slice'; facedown?: boolean; tip?: string; inspect?: InspectPayload; }
 
-export default function Board({ state, cat, moveTargets, onMove, moveHints, consultable, consultDisabled, onConsult, sauronView, onBeginAction, placeInfluenceTargets, onPlaceInfluence, extractInfluenceLocs, onExtractInfluence, moveFigureTargets, onMoveFigureTarget, commandTargets, onCommandTarget }: Props) {
+export default function Board({ state, cat, moveTargets, onMove, moveHints, consultable, consultDisabled, onConsult, sauronView, onBeginAction, placeInfluenceTargets, onPlaceInfluence, extractInfluenceLocs, onExtractInfluence, moveFigureTargets, onMoveFigureTarget, commandTargets, onCommandTarget, focusLocation, previewLocation }: Props) {
   const [hover, setHover] = useState<string | null>(null);
+  const [pulse, setPulse] = useState<string | null>(null);
   const inspect = useInspect();
   const [view, setView] = useState({ z: 1, x: 0, y: 0 });
   const drag = useRef<{ x: number; y: number; ox: number; oy: number; moved: boolean } | null>(null);
@@ -297,6 +302,17 @@ export default function Board({ state, cat, moveTargets, onMove, moveHints, cons
     setView({ z, ...clampPan(z, -z * (activeLoc.coords.x - w / 2), -z * (activeLoc.coords.y - h / 2)) });
   };
 
+  useEffect(() => {
+    const l = focusLocation ? cat.locations[focusLocation.loc] : undefined;
+    if (!l) return;
+    const z = Math.max(view.z, 1.8);
+    setView({ z, ...clampPan(z, -z * (l.coords.x - w / 2), -z * (l.coords.y - h / 2)) });
+    setPulse(l.id);
+    const t = setTimeout(() => setPulse(null), 3200);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusLocation]);
+
   // One chip (figure token) rendered as a rounded art tile with a colored border.
   const renderChip = (c: Chip, cx: number, cy: number, T: number, s: number) => (
     <g key={c.key} transform={`translate(${cx},${cy})`}
@@ -407,7 +423,8 @@ export default function Board({ state, cat, moveTargets, onMove, moveHints, cons
           const isPlaceTarget = placeSet.has(l.id);
           const isMoveFigureTarget = moveFigSet.has(l.id);
           const isCommandTarget = commandSet.has(l.id);
-          const isHover = hover === l.id;
+          const isHover = hover === l.id || previewLocation === l.id;
+          const isPulse = pulse === l.id;
           const regionCol = REGION_COLOR[l.regionColor] ?? '#c9a24a';
           const questHeroes = state.map.questAt?.[l.id] ?? [];
           const eventPlotsHere = (state.sauron.activeEventPlots ?? []).filter((m) => m.location === l.id);
@@ -476,6 +493,15 @@ export default function Board({ state, cat, moveTargets, onMove, moveHints, cons
                   </g>
                 );
               })()}
+              {isPulse && (
+                <g pointerEvents="none" data-testid="loc-highlight" data-loc={l.id}>
+                  <circle r={rr + 24} fill="none" stroke="#ffd970" strokeWidth={10}>
+                    <animate attributeName="r" values={`${rr + 18};${rr + 70};${rr + 18}`} dur="1.1s" repeatCount="indefinite" />
+                    <animate attributeName="stroke-opacity" values="1;0.15;1" dur="1.1s" repeatCount="indefinite" />
+                  </circle>
+                  <circle r={rr + 24} fill="none" stroke="#ffd970" strokeWidth={6} />
+                </g>
+              )}
               {influence > 0 && <circle r={rr + 2} fill={infColor} fillOpacity={0.10 + infLevel * 0.07} stroke={infColor} strokeWidth={4} strokeOpacity={0.35 + infLevel * 0.14} />}
               {CAL && <circle r={10} fill="#ff2d2d" stroke="#000" strokeWidth={2} />}
 

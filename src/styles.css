@@ -842,3 +842,24 @@ button.tiny { padding: 0.1rem 0.45rem; font-size: 0.72rem; }
 .sauron-float { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); width: min(760px, 94vw); max-height: 38vh; overflow-y: auto; z-index: 60; background: #14100a; border: 1px solid #8a6d2f; border-radius: 8px; box-shadow: 0 6px 28px rgba(0,0,0,0.7); padding: 0.4rem; }
 .sauron-float.min { width: auto; padding: 0.2rem; }
 .sauron-float-toggle { position: sticky; top: 0; float: right; z-index: 1; font-size: 0.72rem; }
+
+/* Locator panel: floating bottom-left; sits under the bottom-centre Sauron/hero-step panels (z 60/70). */
+.locator { position: fixed; left: 8px; bottom: 12px; z-index: 50; width: 250px; max-height: 46vh; display: flex; flex-direction: column; background: #14100a; border: 1px solid #8a6d2f; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,0.6); font-size: 0.78rem; }
+.locator.min { width: auto; background: transparent; border: 0; box-shadow: none; }
+.locator-head { display: flex; justify-content: space-between; align-items: center; padding: 0.25rem 0.5rem; border-bottom: 1px solid #3a2f22; }
+.locator-toggle { font-size: 0.72rem; padding: 0.15rem 0.5rem; }
+.locator.min .locator-toggle { background: #14100a; border: 1px solid #8a6d2f; box-shadow: 0 4px 14px rgba(0,0,0,0.6); }
+.locator-tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 0.25rem; }
+.locator-tab { font-size: 0.68rem; padding: 0.1rem 0.4rem; background: #1b1610; border: 1px solid #3a2e1c; border-radius: 999px; color: #b9a97f; }
+.locator-tab.on { border-color: var(--accent); color: var(--ink); }
+.locator-body { overflow-y: auto; padding: 0 0.3rem 0.35rem; display: flex; flex-direction: column; gap: 3px; }
+.locator-row { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; padding: 0.25rem 0.4rem; background: #1b1610; border: 1px solid #3a2e1c; border-radius: 5px; color: var(--ink); }
+.locator-row:hover, .locator-row:focus-visible { border-color: var(--accent); background: #261f14; }
+.locator-row b { color: var(--accent); font-weight: 600; }
+.locator-row span { color: #cbbd98; }
+.locator-phase { padding: 0.2rem 0.5rem; border-radius: 999px; border: 1px solid #3a2e1c; background: #1b1610; opacity: 0.7; margin-bottom: 3px; }
+.locator-phase.active { opacity: 1; border-color: var(--accent); box-shadow: 0 0 8px rgba(201,162,75,0.5); }
+.locator-phase em { display: block; font-style: normal; color: #b9a97f; font-size: 0.7rem; }
+/* Narrower than the centred Sauron panel (760px) leaves room for: lift above it. */
+@media (max-width: 1300px) { .locator { bottom: calc(38vh + 20px); max-height: 36vh; } }
+@media (max-width: 600px) { .locator { width: min(250px, 70vw); } }

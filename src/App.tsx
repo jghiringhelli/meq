@@ -20,6 +20,7 @@ import CombatBoard from './play/CombatBoard';
 import ChoiceModal from './play/ChoiceModal';
 import CombatSummaryModal from './play/CombatSummaryModal';
 import PhaseTracker from './play/PhaseTracker';
+import LocatorPanel from './play/LocatorPanel';
 import EncounterPanel from './play/EncounterPanel';
 import RevealTray from './play/RevealTray';
 import LogPane from './play/LogPane';
@@ -97,6 +98,8 @@ export default function App() {
     { heroId?: HeroId; act?: HeroAction; text?: string; results: string[] } | null
   >(null);
   const [sauronMin, setSauronMin] = useState(false);
+  const [focusLoc, setFocusLoc] = useState<{ loc: string; n: number } | null>(null);
+  const [previewLoc, setPreviewLoc] = useState<string | null>(null);
   const lastActLogLen = useRef(-1);
   // Recap window of what Sauron just did, shown once his turn ends.
   const [sauronReport, setSauronReport] = useState<string[] | null>(null);
@@ -830,6 +833,7 @@ export default function App() {
           consultable={econ.characters} consultDisabled={!inHeroActions || activeHero.actionsRemaining <= 0 || ambush || !iControlHero(activeHero.id)}
           onConsult={doConsult}
           sauronView={iControlSauron}
+          focusLocation={focusLoc} previewLocation={previewLoc}
           placeInfluenceTargets={placeInfluenceTargets}
           onPlaceInfluence={placeInfluenceTargets ? doPlaceInfluence : undefined}
           onBeginAction={iControlSauron && state.phase === 'SauronMinions' && (state.sauronActionsLeft ?? 0) > 0 && !state.sauronPending
@@ -924,6 +928,9 @@ export default function App() {
           <NotesPanel seed={seed} />
         </aside>
       </main>
+
+      <LocatorPanel state={state} cat={cat} sauronView={iControlSauron}
+        onFocus={(loc) => setFocusLoc((f) => ({ loc, n: (f?.n ?? 0) + 1 }))} onPreview={setPreviewLoc} />
 
       {state.setupInfluencePending && iControlSauron && (
         <div className="banner setup-influence-banner">
