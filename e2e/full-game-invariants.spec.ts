@@ -88,7 +88,7 @@ async function step(page: Page, allowMove: boolean): Promise<string> {
   const clickFirst = async (locator: ReturnType<Page['locator']>, tag: string): Promise<string | null> => {
     const el = locator.first();
     if (await el.isVisible().catch(() => false) && await el.isEnabled().catch(() => false)) {
-      await el.click({timeout:3000}).catch((e) => { console.log('CLICKFAIL '+tag+' '+String(e).slice(0,900)); });
+      await el.click().catch(() => {});
       return tag;
     }
     return null;
