@@ -199,7 +199,11 @@ const EXPOSURE_W = 25;
  *  the hero is fit to make the trip — never to resolve a combat. */
 function foeLoss(s: GameState, cat: Catalog, hero: HeroState, loc: LocationId): number {
   const foes: { health: number; strength: number }[] = [];
-  for (const id of s.map.monstersAt[loc] ?? []) {
+  const known = (s.map.revealedMonstersAt ?? []).includes(loc);
+  // A face-down token is priced as an average monster: its identity (or whether it is a blank) is hidden from the hero.
+  const tokens = (s.map.monstersAt[loc]?.length ?? 0) + (s.map.rumorsAt?.[loc] ?? 0);
+  if (!known) for (let i = 0; i < tokens; i++) foes.push({ health: 3, strength: 4 });
+  else for (const id of s.map.monstersAt[loc] ?? []) {
     const m = cat.monsters[id];
     if (m) foes.push({ health: m.health, strength: m.strength });
   }
@@ -207,8 +211,6 @@ function foeLoss(s: GameState, cat: Catalog, hero: HeroState, loc: LocationId): 
     const m = cat.minions[id];
     if (m) foes.push({ health: s.map.minionHealth?.[id] ?? m.health, strength: m.strength });
   }
-  const known = (s.map.revealedMonstersAt ?? []).includes(loc);
-  if (!foes.length && (s.map.rumorsAt?.[loc] ?? 0) > 0 && !known) foes.push({ health: 3, strength: 4 });
   if (!foes.length) return 0;
   // Preparation (rulebook): agility is spent on drawing cards OR kept as extra strength,
   // so it both widens the pool of attack cards and raises the spending budget; it is
@@ -260,7 +262,7 @@ function nodePenalty(s: GameState, cat: Catalog, loc: LocationId, hero: HeroStat
   // (a longer safe road beats a fight), and all the more with a thin life pool.
   if ((s.map.minionsAt?.[loc]?.length ?? 0) > 0) p += hero.life <= 6 ? 6 * MONSTER_W : 3 * MONSTER_W;
   // Any fight on a hurt hero is a likely defeat (which also feeds Sauron's marker).
-  if (realMon && hero.life <= 6) p += 2 * MONSTER_W;
+  if ((realMon || bluff) && hero.life <= 6) p += 2 * MONSTER_W;
   return p;
 }
 

@@ -136,6 +136,7 @@ export function useGameSession<TState, TAction, TSeat extends string>(
   const personaToConnRef = useRef<Map<string, string>>(new Map());  // persistent id → network peer-id
   const connToPersonaRef = useRef<Map<string, string>>(new Map());  // network peer-id → persistent id
   const hostConnRef = useRef<DataConnection | null>(null);          // client: conn to host
+  const blockedRef = useRef<Set<string>>(new Set());                // host: kicked persistent ids, refused for the rest of the session
   const cbsRef = useRef(cbs);
   cbsRef.current = cbs;
 
@@ -147,6 +148,7 @@ export function useGameSession<TState, TAction, TSeat extends string>(
 
   const createHost = useCallback(async (): Promise<string> => {
     const code = newGameCode();
+    blockedRef.current.clear();
     const peer = new Peer(toPeerId(code), peerOptions(opts));
     peerRef.current = peer;
     return new Promise<string>((resolve, reject) => {
@@ -170,6 +172,7 @@ export function useGameSession<TState, TAction, TSeat extends string>(
             if (typeof hid !== 'string' || !hid || hid.length > 64 || hid === 'host') return;
             const bound = connToPersonaRef.current.get(conn.peer);
             if (bound && bound !== hid) return;
+            if (blockedRef.current.has(hid)) { send(conn, { type: 'kicked' }); conn.close(); return; }
             msg.name = String(msg.name ?? '').slice(0, 40) || 'Player';
             personaToConnRef.current.set(msg.playerId, conn.peer);
             connToPersonaRef.current.set(conn.peer, msg.playerId);
@@ -278,6 +281,8 @@ export function useGameSession<TState, TAction, TSeat extends string>(
   }, [broadcast]);
 
   const kick = useCallback((pid: string) => {
+    if (!pid || pid === 'host') return;
+    blockedRef.current.add(pid);
     const connId = personaToConnRef.current.get(pid);
     const conn = connId ? connsRef.current.get(connId) : undefined;
     if (conn) { send(conn, { type: 'kicked' }); conn.close(); connsRef.current.delete(conn.peer); }

@@ -4,6 +4,7 @@ import { redactFor, HIDDEN } from '../src/net/redact';
 import { actionRole, SAURON_ROLE } from '../src/net/roles';
 import { applyRemoteAction } from '../src/net/host';
 import { engageableMonsters } from '../src/engine/phases';
+import { revealMonsters } from '../src/engine/encounter';
 import type { GameState } from '../src/engine/types';
 
 const heroIds = (s: GameState) => s.heroes.map((h) => h.id);
@@ -131,5 +132,23 @@ describe('redactFor — online state redaction', () => {
     expect(before.length).toBeGreaterThan(0);
     const next = applyRemoteAction(s, roster, cat, 'p1', { t: 'engage', heroId: hero.id, monsterId: HIDDEN });
     expect(next.pendingCombat).toBeTruthy();
+  });
+
+  it('blanks look like monster tokens to heroes, and a token arriving after a reveal stays face-down', () => {
+    const s = toHeroActions(freshGame());
+    const [m1, m2] = Object.keys(cat.monsters) as never[];
+    const loc = s.heroes[0].location;
+    s.map.monstersAt[loc] = [m1];
+    s.map.rumorsAt = { [loc]: 1 };
+    const hero = redactFor(s, [s.heroes[0].id]);
+    expect(hero.map.monstersAt[loc]).toEqual([HIDDEN, HIDDEN]);
+    expect(hero.map.rumorsAt?.[loc]).toBeUndefined();
+    expect(redactFor(s, [SAURON_ROLE]).map.rumorsAt?.[loc]).toBe(1);
+    revealMonsters(s, [loc]);
+    expect(redactFor(s, [s.heroes[0].id]).map.monstersAt[loc]).toEqual([m1]);
+    s.map.monstersAt[loc] = [m1, m2];
+    const later = redactFor(s, [s.heroes[0].id]);
+    expect(later.map.monstersAt[loc]).toEqual([HIDDEN, HIDDEN, HIDDEN]);
+    expect(later.map.revealedMonstersAt).not.toContain(loc);
   });
 });

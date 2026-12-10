@@ -553,6 +553,8 @@ export interface MapState {
    *  encounter). The Board shows the monster face here instead of the token
    *  back. Sauron always sees every token; heroes only these. */
   revealedMonstersAt?: LocationId[];
+  /** What was face-up when each location was revealed (monster ids and blank count), so a token that arrives later is not shown face-up. */
+  revealedTokens?: Record<LocationId, { m: MonsterId[]; r: number }>;
   /** Face-down "false rumor" (blank) monster tokens on the board, counted per
    *  location. To a hero these are indistinguishable from real monster tokens
    *  (both are face-down) so they deter routing, but they hold no monster: when
