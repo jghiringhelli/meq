@@ -3,7 +3,9 @@
 // where a richer effect was compiled, a `tree`.
 import { describe, it, expect } from 'vitest';
 import { events, freshGame, cat, label, collectTreeProblems } from './helpers';
-import { autoResolveTree } from '../src/engine/encounter';
+import { autoResolveTree, planEncounter, applyAtoms } from '../src/engine/encounter';
+import { influenceAt, isHaven } from '../src/engine/influence';
+import { adjacentLocations } from '../src/engine/sauronPlay';
 import { applyOps } from '../src/engine/noncombat';
 
 const VALID_KIND = new Set(['mechanical', 'flavor', 'empty']);
@@ -57,5 +59,100 @@ describe('events — compiled tree (when present) is consistent and resolves', (
   it('has exactly the known set of partially-modeled events', () => {
     const partial = events.filter((e) => e.partial).map((e) => e.id).sort();
     expect(partial.length, `partial events: ${partial.join(', ')}`).toBe(0);
+  });
+});
+
+describe('events — pre-launch audit fixes', () => {
+  const ev = (id: string) => events.find((e) => e.id === id)!;
+  const plan = (s: ReturnType<typeof freshGame>, tree: unknown, decisions: number[]) => {
+    const hero = s.heroes[0];
+    const r = planEncounter(s, cat, hero.id, tree as never, decisions);
+    expect(r.complete).toBe(true);
+    applyAtoms(s, cat, hero.id, r.atoms, 'test');
+  };
+  const tokensAt = (s: ReturnType<typeof freshGame>, l: string) => (s.map.monstersAt[l]?.length ?? 0) + (s.map.rumorsAt?.[l] ?? 0);
+
+  it('Stone Figures places 2 tokens in Rhudaur without needing influence', () => {
+    const s = freshGame();
+    s.sauron.locationInfluence = {};
+    const purple = Object.values(cat.locations).filter((l) => l.regionColor === 'Purple').map((l) => l.id);
+    const before = purple.reduce((n, l) => n + tokensAt(s, l), 0);
+    autoResolveTree(s, cat, s.heroes[0].id, ev('event-t2-stone-figures-in-the-trollshaws').tree, 'test');
+    expect(purple.reduce((n, l) => n + tokensAt(s, l), 0)).toBe(before + 2);
+  });
+
+  it('Warrior of the Lidless Eye places a token and influence next to Gothmog', () => {
+    const s = freshGame();
+    s.map.minionsAt = { 'the-shire': ['minion-gothmog'] };
+    autoResolveTree(s, cat, s.heroes[0].id, ev('event-t3-warrior-of-the-lidless-eye').tree, 'test');
+    const adj = adjacentLocations(cat, 'the-shire').filter((l) => !isHaven(cat, l) && !(s.map.heroesAt[l]?.length));
+    expect(adj.length).toBeGreaterThan(0);
+    for (const l of adj) { expect(influenceAt(s, l)).toBeGreaterThanOrEqual(1); expect(tokensAt(s, l)).toBeGreaterThanOrEqual(1); }
+  });
+
+  it("Boromir's Dream: only heroes without favor gain 1, and the marker advances once", () => {
+    const s = freshGame();
+    s.story.sauron = { yellow: 0, red: 3, black: 3 };
+    s.heroes[0].favor = 0;
+    s.heroes[1].favor = 2;
+    for (const h of s.heroes.filter((x) => x.status === 'active')) autoResolveTree(s, cat, h.id, ev('event-t3-boromir-s-dream').tree, 'test', 'hero');
+    expect(s.heroes[0].favor).toBe(1);
+    expect(s.heroes[1].favor).toBe(2);
+    expect(s.story.sauron.yellow).toBe(1);
+  });
+
+  it('"place 1 favor in X" puts a favor token on the board location', () => {
+    const s = freshGame();
+    plan(s, ev('event-t1-the-dunadan-guards-the-shire').tree, [1]);
+    expect(s.map.favorAt?.['the-shire']).toBe(1);
+    plan(s, ev('event-t2-commander-of-edoras').tree, [1]);
+    expect(s.map.favorAt?.['edoras']).toBe(1);
+  });
+
+  it('Commander of Edoras removes 1 monster and 1 influence within 1 space of Edoras', () => {
+    const s = freshGame();
+    const nb = adjacentLocations(cat, 'edoras')[0];
+    s.map.monstersAt[nb] = [Object.keys(cat.monsters)[0]];
+    s.sauron.locationInfluence = { [nb]: 2 };
+    plan(s, ev('event-t2-commander-of-edoras').tree, [0]);
+    expect(s.map.monstersAt[nb]?.length ?? 0).toBe(0);
+    expect(influenceAt(s, nb)).toBe(1);
+  });
+
+  it('The Trees of Fangorn clears monsters within 1 space but leaves influence', () => {
+    const s = freshGame();
+    const nb = adjacentLocations(cat, 'fangorn')[0];
+    s.map.monstersAt[nb] = [Object.keys(cat.monsters)[0]];
+    s.sauron.locationInfluence = { [nb]: 1 };
+    autoResolveTree(s, cat, s.heroes[0].id, ev('event-t3-the-trees-of-fangorn').tree, 'test');
+    expect(s.map.monstersAt[nb]?.length ?? 0).toBe(0);
+    expect(influenceAt(s, nb)).toBe(1);
+  });
+
+  it('Eowyn Sister-Daughter moves Theoden to Edoras and strips adjacent influence', () => {
+    const s = freshGame();
+    const nb = adjacentLocations(cat, 'edoras')[0];
+    s.sauron.locationInfluence = { [nb]: 2 };
+    autoResolveTree(s, cat, s.heroes[0].id, ev('event-t3-eowyn-sister-daughter').tree, 'test');
+    expect(s.map.charactersAt?.['edoras']).toContain('theoden');
+    expect(influenceAt(s, nb)).toBe(1);
+  });
+
+  it('The Foe-Hammer places Gandalf on an influenced location and clears its monsters', () => {
+    const s = freshGame();
+    s.sauron.locationInfluence = { fornost: 1 };
+    s.map.monstersAt.fornost = [Object.keys(cat.monsters)[0]];
+    autoResolveTree(s, cat, s.heroes[0].id, ev('event-t2-the-foe-hammer').tree, 'test');
+    expect(s.map.charactersAt?.fornost).toContain('gandalf');
+    expect(s.map.monstersAt.fornost?.length ?? 0).toBe(0);
+  });
+
+  it('He Has At Least Heard influences the Shire neighbours and moves a minion in', () => {
+    const s = freshGame();
+    s.sauron.locationInfluence = {};
+    s.map.minionsAt = { bree: ['minion-gothmog'] };
+    autoResolveTree(s, cat, s.heroes[0].id, ev('event-t3-he-has-at-least-heard').tree, 'test');
+    for (const l of adjacentLocations(cat, 'the-shire').filter((x) => !isHaven(cat, x))) expect(influenceAt(s, l)).toBeGreaterThanOrEqual(1);
+    expect(s.map.minionsAt?.['the-shire']).toContain('minion-gothmog');
   });
 });

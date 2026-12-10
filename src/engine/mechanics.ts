@@ -273,6 +273,15 @@ export function gameStage(s: GameState): 1 | 2 | 3 {
   return (pos <= STAGE_SIZE ? 1 : pos <= 2 * STAGE_SIZE ? 2 : 3);
 }
 
+/** Add card-effect influence to the Shadow Pool, honouring the printed pool
+ *  maximum of 4 × the current game stage. Returns the amount actually added. */
+export function addShadowPool(s: GameState, n: number): number {
+  const room = Math.max(0, 4 * gameStage(s) - s.sauron.influence);
+  const added = Math.min(Math.max(0, n), room);
+  s.sauron.influence += added;
+  return added;
+}
+
 /** The MEQ "Defeated Heroes" sequence: 1) advance the leftmost Sauron story
  *  marker, 2) lose a favor or an item card, 3) move to the closest Haven, 4)
  *  Recover (shuffle rest + damage pools into the life pool), 5) end the hero's

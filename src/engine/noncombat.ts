@@ -3,7 +3,7 @@
 // applies them to a hero (favor / corruption / life) or globally (influence),
 // clamped to legal ranges. Unparsed cards carry no ops and act as flavor.
 import type { Catalog, GameState, HeroId, EffectOp } from './types';
-import { defeatHero } from './mechanics';
+import { addShadowPool, defeatHero } from './mechanics';
 import { dealHeroDamage, heroDefeated } from './heroLife';
 import { gainCorruption, discardCorruption, grantFavor } from './corruption';
 import { log } from './log';
@@ -41,7 +41,7 @@ export function applyOps(s: GameState, cat: Catalog, heroId: HeroId | null, ops:
           if (heroDefeated(hero)) defeatHero(s, cat, hero);
         }
         break;
-      case 'addInfluence': s.sauron.influence += op.n; parts.push(`Sauron's Shadow Pool +${op.n} (now ${s.sauron.influence})`); break;
+      case 'addInfluence': parts.push(`Sauron's Shadow Pool +${addShadowPool(s, op.n)} (now ${s.sauron.influence})`); break;
       case 'removeInfluence': s.sauron.influence = Math.max(0, s.sauron.influence - op.n); parts.push(`Sauron's Shadow Pool −${op.n} (now ${s.sauron.influence})`); break;
     }
   }

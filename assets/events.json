@@ -295,7 +295,8 @@
             "eff": {
               "k": "op",
               "atom": {
-                "op": "gainFavor",
+                "op": "placeFavorToken",
+                "location": "the-shire",
                 "n": 1
               }
             }
@@ -371,7 +372,7 @@
       "tree": {
         "k": "op",
         "atom": {
-          "op": "discardRegionInfluence",
+          "op": "removeInfluenceAdjacent",
           "n": 1
         }
       },
@@ -635,7 +636,8 @@
         "k": "op",
         "atom": {
           "op": "spawnMonster",
-          "n": 2
+          "n": 2,
+          "scope": "rhudaur"
         }
       },
       "partial": false
@@ -711,8 +713,7 @@
       "tree": {
         "k": "op",
         "atom": {
-          "op": "clearMonstersAt",
-          "location": "the-trollshaws"
+          "op": "foeHammer"
         }
       },
       "partial": false
@@ -788,13 +789,14 @@
         "prompt": "Choose one",
         "options": [
           {
-            "label": "Heroes may remove 2 monster tokens within 1 space from\nlake esgaroth,",
+            "label": "Heroes may remove 2 monster tokens within 1 space from lake esgaroth,",
             "cost": null,
             "eff": {
               "k": "op",
               "atom": {
-                "op": "discardMonsterToken",
-                "n": 2
+                "op": "removeNear",
+                "location": "lake-esgaroth",
+                "monsters": 2
               }
             }
           },
@@ -804,7 +806,8 @@
             "eff": {
               "k": "op",
               "atom": {
-                "op": "gainFavor",
+                "op": "placeFavorToken",
+                "location": "lake-esgaroth",
                 "n": 1
               }
             }
@@ -832,13 +835,15 @@
         "prompt": "Choose one",
         "options": [
           {
-            "label": "Heroes may remove 1 monster token and 1 influence within\n1 space from edoras,",
+            "label": "Heroes may remove 1 monster token and 1 influence within 1 space from edoras,",
             "cost": null,
             "eff": {
               "k": "op",
               "atom": {
-                "op": "discardMonsterToken",
-                "n": 1
+                "op": "removeNear",
+                "location": "edoras",
+                "monsters": 1,
+                "influence": 1
               }
             }
           },
@@ -848,7 +853,8 @@
             "eff": {
               "k": "op",
               "atom": {
-                "op": "gainFavor",
+                "op": "placeFavorToken",
+                "location": "edoras",
                 "n": 1
               }
             }
@@ -1166,12 +1172,24 @@
       ],
       "effectKind": "mechanical",
       "tree": {
-        "k": "op",
-        "atom": {
-          "op": "placeInfluence",
-          "where": "shire",
-          "n": 1
-        }
+        "k": "seq",
+        "steps": [
+          {
+            "k": "op",
+            "atom": {
+              "op": "placeInfluenceAdjacent",
+              "n": 1,
+              "location": "the-shire"
+            }
+          },
+          {
+            "k": "op",
+            "atom": {
+              "op": "moveMinionTo",
+              "location": "the-shire"
+            }
+          }
+        ]
       },
       "partial": false
     },
@@ -1193,7 +1211,8 @@
         "k": "op",
         "atom": {
           "op": "spawnMonster",
-          "n": 1
+          "n": 1,
+          "scope": "gothmogAdj"
         }
       },
       "partial": false
@@ -1230,8 +1249,9 @@
           {
             "k": "op",
             "atom": {
-              "op": "clearMonstersAt",
-              "location": "fangorn"
+              "op": "removeNear",
+              "location": "fangorn",
+              "monsters": "all"
             }
           }
         ]
@@ -1329,23 +1349,41 @@
         "k": "seq",
         "steps": [
           {
-            "k": "op",
-            "atom": {
-              "op": "gainFavor",
-              "n": 1
+            "k": "if",
+            "cond": {
+              "cmp": "eq",
+              "left": {
+                "count": "favor"
+              },
+              "right": {
+                "num": 0
+              }
+            },
+            "then": {
+              "k": "op",
+              "atom": {
+                "op": "gainFavor",
+                "n": 1
+              }
             }
           },
           {
             "k": "if",
             "cond": {
-              "cmp": "yellowClosest"
+              "cmp": "firstActiveHero"
             },
             "then": {
-              "k": "op",
-              "atom": {
-                "op": "advanceMarker",
-                "marker": "yellow",
-                "n": 1
+              "k": "if",
+              "cond": {
+                "cmp": "yellowClosest"
+              },
+              "then": {
+                "k": "op",
+                "atom": {
+                  "op": "advanceMarker",
+                  "marker": "yellow",
+                  "n": 1
+                }
               }
             }
           }
@@ -1408,11 +1446,25 @@
       ],
       "effectKind": "mechanical",
       "tree": {
-        "k": "op",
-        "atom": {
-          "op": "discardRegionInfluence",
-          "n": 1
-        }
+        "k": "seq",
+        "steps": [
+          {
+            "k": "op",
+            "atom": {
+              "op": "placeCharacter",
+              "who": "Theoden",
+              "location": "edoras"
+            }
+          },
+          {
+            "k": "op",
+            "atom": {
+              "op": "removeInfluenceAdjacent",
+              "n": 1,
+              "location": "edoras"
+            }
+          }
+        ]
       },
       "partial": false
     },

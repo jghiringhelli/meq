@@ -120,11 +120,11 @@ function myCmp(l: number, cmp: Cond['cmp'], r: number): boolean {
 }
 const isStat = (m: Metric): m is Extract<Metric, { stat: any }> => 'stat' in m;
 const isNum = (m: Metric): m is Extract<Metric, { num: number }> => 'num' in m;
-const countKind = (m: Metric): string | null => ('count' in (m as any) ? (m as any).count : null);
+const countKind = (m: Metric): string | null => (m && 'count' in (m as any) ? (m as any).count : null);
 
 const SETTABLE_COUNTS = new Set([
   'corruptionOnHero', 'plotsInPlay', 'shireControl', 'influenceShadowPool',
-  'monstersInRegion', 'influenceInRegion',
+  'monstersInRegion', 'influenceInRegion', 'favor',
 ]);
 function settable(m: Metric): boolean {
   if (isNum(m)) return false;
@@ -149,6 +149,7 @@ function setMetric(s: S, heroId: HeroId, m: Metric, value: number): void {
   const k = countKind(m);
   switch (k) {
     case 'corruptionOnHero': h.corruption = Math.max(0, value); return;
+    case 'favor': h.favor = Math.max(0, value); return;
     case 'influenceShadowPool': s.sauron.influence = Math.max(0, value); return;
     case 'plotsInPlay':
       s.sauron.activePlots = Array.from({ length: Math.max(0, value) },
@@ -183,6 +184,7 @@ function forceCond(s: S, heroId: HeroId, c: Cond, want: boolean): boolean {
     h.corruption = want ? wis : 0;
     return true;
   }
+  if (c.cmp === 'firstActiveHero') return (s.heroes.find((x) => x.status === 'active')?.id === heroId) === want;
   if (c.cmp === 'yellowClosest') {
     const st = (s.story.sauron ||= { yellow: 0, red: 0, black: 0 });
     if (want) { st.yellow = 0; } else { st.yellow = 2; st.red = 0; }

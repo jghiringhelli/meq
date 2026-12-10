@@ -21,7 +21,7 @@ import {
   advance, endHeroActions, encounterPlan, chooseEncounter, resolveEncounter, resolveChoice,
   sauronEndActionStep, sauronStoryStep, sauronResolveEvents,
   sauronPlayPlot, sauronPlayShadow, autoResolvePendingTree,
-  playablePlots, plotLocationChoices, playableShadow, woundedMinions, boardFigures, moveTargets,
+  playablePlots, plotLocationChoices, playableShadow, woundedMinions, healMinionUpTo4, boardFigures, moveTargets,
 } from './game';
 import { newGame } from './setup';
 import { clone } from './mechanics';
@@ -119,7 +119,7 @@ export function applySauronAction(s: GameState, cat: Catalog, act: SauronAction)
     case 'draw': { const c = clone(s); drawShadow(c, cat, 2); drawPlots(c, cat, 2); spendBudget(c); return c; }
     case 'heal': {
       const c = clone(s);
-      if (c.map.minionHealth && c.map.minionHealth[act.minionId] !== undefined) delete c.map.minionHealth[act.minionId];
+      healMinionUpTo4(c, cat, act.minionId);
       spendBudget(c);
       return c;
     }

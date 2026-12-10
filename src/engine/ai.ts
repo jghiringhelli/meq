@@ -384,9 +384,10 @@ export function eyePlaceInfluenceOnce(s: GameState, cat: Catalog, log?: (msg: st
 
 /** Draw one face-down token from a region's monster pile. Entries are a
  *  monsterId or 'blank' (false rumor). The pile is built ONCE from the catalog
- *  bag and drawn WITHOUT replacement — used/placed tokens never return and the
- *  pile is never reshuffled (owner ruling: if a region's 10 tokens run out,
- *  they run out). Returns null when the region has no bag or the pile is empty. */
+ *  bag and drawn WITHOUT replacement; discarded tokens go to the region's
+ *  discard and are reshuffled into the pile when it is depleted (rulebook:
+ *  "When any card deck or the monster token pile is depleted, reshuffle the
+ *  discards"). Returns null when the region has no bag or nothing is left. */
 export function drawMonsterToken(s: GameState, cat: Catalog, regionId: string): string | null {
   const bag = cat.monsterBags[regionId];
   if (!bag) return null;
@@ -397,9 +398,22 @@ export function drawMonsterToken(s: GameState, cat: Catalog, regionId: string): 
     for (const t of bag.tokens) for (let i = 0; i < t.count; i++) full.push(t.monsterId);
     piles[regionId] = shuffle(s, full);
   }
+  if (!piles[regionId].length) {
+    const disc = s.sauron.monsterBagDiscards?.[regionId];
+    if (disc?.length) {
+      piles[regionId] = shuffle(s, disc.splice(0));
+    }
+  }
   return piles[regionId].length ? (piles[regionId].pop() ?? null) : null;
 }
 
+/** Send monster tokens (monsterIds, or 'blank' for a false rumor) removed from
+ *  the board at `loc` to their region's token discard. */
+export function discardMonsterTokens(s: GameState, cat: Catalog, loc: string, tokens: string[]): void {
+  const regionId = cat.locations[loc]?.regionId;
+  if (!regionId || !cat.monsterBags[regionId] || !tokens.length) return;
+  ((s.sauron.monsterBagDiscards ||= {})[regionId] ||= []).push(...tokens);
+}
 /** One "Place Monster Token" command: draw a random face-down token from a
  *  region that HOLDS INFLUENCE (rules prerequisite) and field it near a hero.
  *  A blank draw is a "false rumor" — the command is still spent (returns true)

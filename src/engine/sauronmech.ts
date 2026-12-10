@@ -4,7 +4,7 @@
 // into progress on the dark story track.
 import type { Catalog, GameState, HeroId, HeroState, LocationId, CardId, Plot, ShadowCard, StoryMarkerColor, SauronDoctrine } from './types';
 import { autoResolveTree, stepResolveTree, treeActor, treeActorIsHuman, statValue, drainEventTreeQueue } from './encounter';
-import { influenceAt, plotMakesPerilous } from './influence';
+import { isPerilous } from './influence';
 import { plotPlacement } from './plotReqs';
 import { shuffle, nextInt } from './rng';
 import { keyedShuffle } from 'boardgame-kit/deck';
@@ -19,13 +19,12 @@ const num = (v: number | string): number => (typeof v === 'number' ? v : Number(
 // ---- Peril -------------------------------------------------------------
 /** A hero entering an influenced, non-haven location draws a peril card. Peril
  *  cards are reusable (returned to the deck), so we pick one deterministically. */
-export function maybeDrawPeril(s: GameState, cat: Catalog, heroId: HeroId, loc: string): void {
+export function maybeDrawPeril(s: GameState, cat: Catalog, heroId: HeroId, loc: string, force = false): void {
   if (cat.locations[loc]?.kind === 'haven') return;
-  const influence = influenceAt(s, loc);
   // Manual: a location is perilous only when its influence EXCEEDS the hero's
   // wisdom (or it is within Gothmog's perilous aura, or a Plot marks it so).
   const wisdom = statValue(s, cat, heroId, 'wisdom');
-  if (influence <= wisdom && !nearGothmog(s, cat, loc) && !plotMakesPerilous(s, loc) && !cat.locations[loc]?.perilous) return;
+  if (!force && !isPerilous(s, cat, loc, wisdom)) return;
   if (!Object.keys(cat.perils).length) return;
   // Rulebook pp.22–23: Sauron draws THREE cards from the Peril deck, resolves the
   // one applicable card he chooses (the automa picks the harshest), and discards
@@ -148,18 +147,6 @@ function pickWorstPeril(cat: Catalog, applicable: CardId[]): CardId | null {
     return dmg + combat + corr;
   };
   return applicable.reduce((a, b) => (score(b) > score(a) ? b : a));
-}
-
-/** True if `loc` is at or adjacent to a Gothmog minion (his perilous aura). */
-function nearGothmog(s: GameState, cat: Catalog, loc: string): boolean {
-  const at = s.map.minionsAt ?? {};
-  const gothmogLocs = Object.entries(at)
-    .filter(([, ids]) => ids.some((id) => cat.minions[id]?.effectKey === 'minion-perilous-aura'))
-    .map(([l]) => l);
-  if (!gothmogLocs.length) return false;
-  if (gothmogLocs.includes(loc)) return true;
-  return cat.edges.some((e) =>
-    (e.a === loc && gothmogLocs.includes(e.b)) || (e.b === loc && gothmogLocs.includes(e.a)));
 }
 
 // ---- Plots -------------------------------------------------------------

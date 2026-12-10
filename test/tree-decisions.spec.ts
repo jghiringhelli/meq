@@ -243,10 +243,12 @@ describe('Event "Choose one" is the hero\'s decision', () => {
     expect(s3.pendingTree).toBeFalsy();
   });
 
-  it('auto-resolves the event (no pause) when the hero is AI', () => {
+  it('with an AI hero, only Sauron (who picks the hero) is asked; the hero part auto-resolves', () => {
     const s2 = sauronResolveEvents(eventSetup('Sauron'), cat);
-    expect(s2.pendingTree).toBeFalsy();
+    expect(s2.pendingTree?.actor).toBe('sauron');
     expect(s2.phase).toBe('SauronMinions');
+    const s3 = resolveTreeDecision(s2, cat, 0);
+    expect(s3.pendingTree?.actor).not.toBe('sauron');
   });
 });
 

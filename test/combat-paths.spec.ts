@@ -241,3 +241,23 @@ describe('combat card paths', () => {
     }
   }
 });
+
+describe('combat edge cases (printed rules)', () => {
+  it('Roar cannot cancel a card that cannot be canceled', () => {
+    const unc = combatCards.find((c) => getEffect(c.effectKey)?.uncancelable);
+    expect(unc).toBeTruthy();
+    const out = resolveBout(unc!, mkOpp({ type: 'ranged' }), {}, { attacker: [], defender: [] },
+      { attacker: NO, defender: NO }, { attacker: true });
+    expect(out.attacker.canceled).toBe(false);
+    const plain = resolveBout(mkOpp({ type: 'melee' }), mkOpp({ type: 'ranged' }), {}, { attacker: [], defender: [] },
+      { attacker: NO, defender: NO }, { attacker: true });
+    expect(plain.attacker.canceled).toBe(true);
+  });
+
+  it('Enraged ("cannot be dealt more than 1 damage") also caps carried damage', () => {
+    const enraged = combatCards.find((c) => c.effectKey === 'dmg_cap_1')!;
+    const out = resolveBout(mkOpp({ attack: 5 }), enraged, {}, { attacker: [{ dmgToOpp: 3 }], defender: [] },
+      { attacker: NO, defender: NO });
+    expect(out.defender.damageTaken).toBe(1);
+  });
+});
