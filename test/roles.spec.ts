@@ -135,4 +135,19 @@ describe('multiplayer role / controller model', () => {
     const r = emptyRoster(s);
     expect(mayDispatch(r, 'host', true, s, { t: 'sauronStoryStep' })).toBe(true);
   });
+
+  it('an encounter decision handed to Sauron is his; the Finale champion is a hero-side decision', () => {
+    const s = freshGame();
+    s.humanSide = 'Sauron';
+    s.activeSide = 'Hero'; s.activeHeroIndex = 0;
+    const hero = s.heroes[0];
+    const fake = { ...cat, encounters: { ...cat.encounters, fake: { name: 'Fake', tree: { k: 'op', atom: { op: 'moveAdjacent', by: 'sauron' } } } } } as never as typeof cat;
+    s.map.heroesAt[hero.location] = [hero.id];
+    s.pendingEncounter = { locationId: hero.location, cardId: 'fake', decisions: [], applicable: ['fake'], revealed: true };
+    expect(actionRole(s, { t: 'chooseEncounter', index: 0 }, fake)).toBe(SAURON_ROLE);
+    expect(actionRole(s, { t: 'chooseEncounter', index: 0 })).toBe(hero.id);
+    s.pendingEncounter = null;
+    s.pendingFinaleChampion = { wraithId: 'x', heroIds: [s.heroes[1].id], note: '' };
+    expect(actionRole(s, { t: 'chooseChampion', heroId: s.heroes[1].id })).toBe(s.heroes[1].id);
+  });
 });

@@ -22,7 +22,7 @@ export function applyRemoteAction(
   // A crafted or stale action must never take the host down or replace its state.
   if (!action || typeof action !== 'object' || typeof (action as { t?: unknown }).t !== 'string') return game;
   try {
-    if (roster && !mayDispatch(roster, playerId, false, game, action)) return game;
+    if (roster && !mayDispatch(roster, playerId, false, game, action, cat)) return game;
     return applyRemoteChecked(game, cat, action);
   } catch (e) {
     console.warn('Remote action rejected:', action, e);

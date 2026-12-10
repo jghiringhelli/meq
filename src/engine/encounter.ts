@@ -36,16 +36,39 @@ import {
 /** Reveal the facedown monster tokens at the given locations to the human hero
  *  player (Board shows the monster face). No-op for locations without tokens. */
 export function revealMonsters(s: GameState, locs: LocationId[]): number {
+  pruneReveals(s.map);
   const set = new Set(s.map.revealedMonstersAt ?? []);
   let n = 0;
   for (const loc of locs) {
     const hasToken = (s.map.monstersAt[loc]?.length ?? 0) > 0 || (s.map.rumorsAt?.[loc] ?? 0) > 0;
+    // Re-reveal (new tokens arrived since) refreshes the snapshot of what is face-up.
+    (s.map.revealedTokens ||= {})[loc] = { m: [...(s.map.monstersAt[loc] ?? [])], r: s.map.rumorsAt?.[loc] ?? 0 };
     if (hasToken && !set.has(loc)) { set.add(loc); n++; }
   }
   s.map.revealedMonstersAt = [...set];
   return n;
 }
 
+/** Forget a location's reveal once its tokens are gone or a token the hero never
+ *  saw has arrived (a later token must not appear face-up). Mutates `map`. */
+export function pruneReveals(map: GameState['map']): void {
+  if (!map.revealedMonstersAt?.length) return;
+  const snaps = map.revealedTokens ?? {};
+  map.revealedMonstersAt = map.revealedMonstersAt.filter((loc) => {
+    const mons = map.monstersAt[loc] ?? [];
+    const rumors = map.rumorsAt?.[loc] ?? 0;
+    if (!mons.length && !rumors) { delete snaps[loc]; return false; }
+    const snap = snaps[loc];
+    if (!snap) return true; // legacy save: keep as revealed
+    const seen = [...snap.m];
+    for (const id of mons) {
+      const i = seen.indexOf(id);
+      if (i < 0) return false;
+      seen.splice(i, 1);
+    }
+    return rumors <= snap.r;
+  });
+}
 // ---- metrics & conditions ----------------------------------------------
 
 // "Your region" on an Encounter/Event card means the single color half of the

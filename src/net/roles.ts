@@ -1,7 +1,8 @@
 // Role / controller model for multiplayer, specialized from the shared
 // boardgame-kit roles module (see boardgame-kit/README.md) to this game's
 // role type (a hero id or the string 'Sauron') and action shape.
-import type { GameState } from '../engine/types';
+import type { Catalog, GameState } from '../engine/types';
+import { encounterPlan } from '../engine/phases';
 import type { Action } from '../engine/actions';
 import {
   mayDispatch as mayDispatchShared, seatsOf as seatsOfShared, aiSeats as aiSeatsShared,
@@ -37,7 +38,7 @@ export function activeRole(state: GameState): RoleId {
 /** Which role an Action belongs to. Hero actions map to their hero; shared
  *  flow (choices, encounters, reveals) maps to whoever holds initiative;
  *  phase advancement is game-flow, reserved to the host. */
-export function actionRole(state: GameState, action: Action): RoleId | 'flow' {
+export function actionRole(state: GameState, action: Action, cat?: Catalog): RoleId | 'flow' {
   switch (action.t) {
     case 'advance':
       return 'flow';
@@ -63,8 +64,12 @@ export function actionRole(state: GameState, action: Action): RoleId | 'flow' {
     case 'tradeQuest':
     case 'survey':
       return action.heroId;
-    case 'chooseChampion':
-      return 'flow';
+    case 'chooseChampion': {
+      // The heroes' team decision: the active hero's controller (else the first eligible hero).
+      const ids: string[] = state.pendingFinaleChampion?.heroIds ?? [];
+      const active = activeRole(state);
+      return ids.length && !ids.includes(active) ? ids[0] : active;
+    }
     case 'combatOrPeril':
     case 'choosePeril':
       return SAURON_ROLE;
@@ -108,6 +113,9 @@ export function actionRole(state: GameState, action: Action): RoleId | 'flow' {
       return state.heroes.find((h) => h.seat === c.seat)?.id ?? activeRole(state);
     }
     case 'chooseEncounter':
+      // A decision the card hands to Sauron (e.g. moving the hero) is his, not the hero's.
+      if (cat && state.pendingEncounter && encounterPlan(state, cat)?.pending?.by === 'sauron') return SAURON_ROLE;
+      return activeRole(state);
     case 'revealEncounter':
     case 'dismissReveal':
     case 'dismissCombatSummary':
@@ -123,9 +131,9 @@ export function actionRole(state: GameState, action: Action): RoleId | 'flow' {
 /** May this player perform this action? The host may do anything (it is the
  *  referee); otherwise the player must own the role the action belongs to. */
 export function mayDispatch(
-  roster: Roster, playerId: string, isHost: boolean, state: GameState, action: Action,
+  roster: Roster, playerId: string, isHost: boolean,   state: GameState, action: Action, cat?: Catalog,
 ): boolean {
-  return mayDispatchShared(roster, playerId, isHost, actionRole(state, action));
+    return mayDispatchShared(roster, playerId, isHost, actionRole(state, action, cat));
 }
 
 /** Roles a given player controls right now. */

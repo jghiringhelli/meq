@@ -10,6 +10,7 @@ import type { EyeTrack } from './sauronmech';
 import { sauronCombatPlaceInfluence } from './combat';
 import { choosePeril } from './sauronmech';
 import { chooseFinaleChampion } from './phases';
+import { pruneReveals } from './encounter';
 import {
   advance, heroMove, heroRest, heroEngage, endHeroActions, resolveChoice,
   heroExplore, resolveEncounter, chooseEncounter, revealEncounter, dismissReveal,
@@ -78,6 +79,12 @@ export type ActionType = Action['t'];
 
 /** Apply a serializable action to the state, returning the next state. Pure. */
 export function applyAction(state: GameState, cat: Catalog, action: Action): GameState {
+  const next = applyActionRaw(state, cat, action);
+  pruneReveals(next.map);
+  return next;
+}
+
+function applyActionRaw(state: GameState, cat: Catalog, action: Action): GameState {
   // A card/encounter effect-tree decision (e.g. Ill-met Company's "lose 2 favor
   // OR Sauron draws 2 Corruption") pauses the whole game on `state.pendingTree`
   // until the deciding human resolves it via `treeDecision`. Every other action

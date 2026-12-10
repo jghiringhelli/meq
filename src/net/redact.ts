@@ -7,6 +7,7 @@
 // counts still render. The game's own UI already tolerates unknown ids.
 import type { GameState, Combatant, HeroState, Choice } from '../engine/types';
 import { SAURON_ROLE } from './roles';
+import { pruneReveals } from '../engine/encounter';
 
 export const HIDDEN = '?';
 const HAND_LINE = / cards: .*$/;
@@ -69,13 +70,27 @@ export function redactFor(state: GameState, roles: string[]): GameState {
   // Face-down monster tokens: a hero only learns what is at a location once it
   // is revealed; Sauron always knows.
   if (!isSauron) {
-    const revealed = new Set(state.map.revealedMonstersAt ?? []);
-    out.map = {
-      ...state.map,
-      monstersAt: Object.fromEntries(
-        Object.entries(state.map.monstersAt).map(([loc, ids]) => [loc, revealed.has(loc) ? ids : mask(ids)!]),
-      ),
+    // Work on a pruned copy: a location only counts as revealed while every token there was seen.
+    const map = {
+      ...state.map, monstersAt: { ...state.map.monstersAt }, rumorsAt: { ...state.map.rumorsAt },
+      revealedMonstersAt: [...(state.map.revealedMonstersAt ?? [])], revealedTokens: { ...state.map.revealedTokens },
     };
+    pruneReveals(map);
+    const revealed = new Set(map.revealedMonstersAt);
+    // A blank looks exactly like a monster token: fold unrevealed blanks into the face-down '?' pile.
+    const rumorsAt: Record<string, number> = {};
+    const monstersAt: Record<string, string[]> = {};
+    for (const loc of new Set([...Object.keys(map.monstersAt), ...Object.keys(map.rumorsAt)])) {
+      const ids = map.monstersAt[loc] ?? [];
+      const blanks = map.rumorsAt[loc] ?? 0;
+      if (revealed.has(loc)) {
+        monstersAt[loc] = ids;
+        if (blanks) rumorsAt[loc] = blanks;
+      } else {
+        monstersAt[loc] = [...mask(ids)!, ...Array<string>(blanks).fill(HIDDEN)];
+      }
+    }
+    out.map = { ...state.map, monstersAt, rumorsAt, revealedMonstersAt: map.revealedMonstersAt, revealedTokens: undefined };
   }
 
   // Secret missions.
