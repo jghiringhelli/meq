@@ -5,6 +5,7 @@ type Props = {
   ready: boolean;
   tasks: string[];
   onProceed: () => void;
+  waitingFor?: string;
 };
 
 /** Prominent, context-aware "do the obvious next step" button. It glows when the
@@ -12,7 +13,7 @@ type Props = {
  *  still-available actions it raises a Yes/No warning listing them, letting the
  *  player end anyway or go back. It only ever triggers the existing advance /
  *  end-turn action — it never changes the rules. */
-export default function SmartNext({ label, ready, tasks, onProceed }: Props) {
+export default function SmartNext({ label, ready, tasks, onProceed, waitingFor }: Props) {
   const [confirm, setConfirm] = useState(false);
 
   const click = () => {
@@ -24,12 +25,13 @@ export default function SmartNext({ label, ready, tasks, onProceed }: Props) {
   return (
     <>
       <button
-        className={`smart-next${ready ? ' ready' : ' has-tasks'}`}
+        className={`smart-next${waitingFor ? ' waiting' : ready ? ' ready' : ' has-tasks'}`}
         onClick={click}
-        title={ready ? 'Nothing left to do — continue' : `${tasks.length} thing(s) you could still do`}
+        disabled={!!waitingFor}
+        title={waitingFor ? `Waiting for ${waitingFor}` : ready ? 'Nothing left to do — continue' : `${tasks.length} thing(s) you could still do`}
       >
         {label}
-        {!ready && <span className="smart-next__badge">{tasks.length}</span>}
+        {!ready && !waitingFor && <span className="smart-next__badge">{tasks.length}</span>}
       </button>
 
       {confirm && (

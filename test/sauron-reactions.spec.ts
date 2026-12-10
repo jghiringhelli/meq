@@ -76,6 +76,16 @@ describe('human-Sauron reaction Shadow windows', () => {
     expect(out.sauron.shadowHand).toContain(ENTER);
   });
 
+  it('"pass on this turn" stops further prompts; "pass on these cards" skips only those', () => {
+    for (const skip of ['turn', 'card'] as const) {
+      const { s, heroId } = humanSauron(ENTER);
+      raiseShadowReaction(s, cat, 'enter-nonhaven', { heroId });
+      const out = resolveShadowReaction(s, cat, null, skip);
+      expect(raiseShadowReaction(out, cat, 'enter-nonhaven', { heroId })).toBe(false);
+      expect(out.sauron.shadowHand).toContain(ENTER);
+    }
+  });
+
   it('rejects a card that was not offered', () => {
     const { s, heroId } = humanSauron(ENTER);
     raiseShadowReaction(s, cat, 'enter-nonhaven', { heroId });

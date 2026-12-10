@@ -78,7 +78,7 @@ export default function App() {
   // toggle acts as a bulk collapse/expand while each chip stays individually
   // clickable to peek at just that one thing.
   const [panelOpen, setPanelOpen] = useState<Record<string, boolean>>({});
-  const isPanelOpen = (key: string) => panelOpen[key] ?? ((key === 'mission' || key === 'net' || key === 'heroesIntel') && !focusMap);
+  const isPanelOpen = (key: string) => panelOpen[key] ?? ((key === 'mission' || key === 'net' || key === 'heroesIntel' || key === 'sauronHand') && !focusMap);
   const togglePanel = (key: string) => setPanelOpen((m) => ({ ...m, [key]: !isPanelOpen(key) }));
   const toggleFocusMap = () => { setFocusMap((v) => !v); setPanelOpen({}); };
   const heroRng = useRef(mulberry32(0));
@@ -754,6 +754,8 @@ export default function App() {
   const smartLabel = smartMode === 'endTurn'
     ? (heroStep ? heroStep.label : 'End hero turn ▶')
     : (SMART_ADVANCE_LABELS[state.phase] ?? 'Continue ▶');
+  // A human Sauron owns his own steps: other players see the button greyed out.
+  const waitingForSauron = !iControlSauron && state.activeSide === 'Sauron' && roster?.[SAURON_ROLE]?.kind === 'human';
   const smartProceed = smartMode === 'endTurn' && heroStep ? heroStep.run : doEndTurn;
   const smartReady = smartMode === 'endTurn' ? (!!heroStep || smartTasks.length === 0) : true;
 
@@ -765,6 +767,7 @@ export default function App() {
             label={smartLabel}
             ready={smartReady}
             tasks={smartTasks}
+            waitingFor={waitingForSauron ? 'Sauron to finish his turn' : undefined}
             onProceed={smartMode === 'endTurn' ? smartProceed : doAdvance}
           />
         )}
@@ -775,7 +778,8 @@ export default function App() {
         {!state.winner && state.phase !== 'HeroActions' && !state.pendingChoice && !state.pendingCombat
           && !state.pendingReveal && !state.pendingTree && !state.setupInfluencePending
           && !(iControlSauron && state.activeSide === 'Sauron') && (
-          <button className="primary" onClick={doAdvance}>Advance phase ▶</button>
+          <button className="primary" onClick={doAdvance} disabled={waitingForSauron}
+            title={waitingForSauron ? 'Waiting for Sauron to finish his turn' : undefined}>Advance phase ▶</button>
         )}
         <button className="ghost" title={focusMap ? 'Show the reference bars and side panels again' : 'Collapse the reference bars and side panels into a slim rail for a bigger map (each can still be opened individually)'}
           onClick={toggleFocusMap}>{focusMap ? '☰ Show panels' : '🗺 Focus map'}</button>
@@ -889,10 +893,17 @@ export default function App() {
               <button className="ghost sauron-float-toggle" onClick={() => setSauronMin((v) => !v)}
                 title={sauronMin ? 'Show the Sauron controls' : 'Minimize to see more of the map'}>{sauronMin ? '▲ Sauron controls' : '▼ Minimize'}</button>
               {!sauronMin && (
-                <SauronPanel state={state} cat={cat} dispatch={dispatch}
+                <SauronPanel state={state} cat={cat} dispatch={dispatch} part="actions"
                   moveFigureSel={sauronMoveFigureSel} onSelectMoveFigure={setSauronMoveFigureSel} />
               )}
             </div>
+          )}
+          {iControlSauron && !state.winner && !state.setupInfluencePending && !state.setupHandPending && (
+            <Collapsible id="sauronHand" icon="🃏" label="Your hand"
+              summary={`${state.sauron.shadowHand.length} shadow · ${(state.sauron.plotHand ?? []).length} plot`}
+              open={isPanelOpen('sauronHand')} onToggle={togglePanel} dir="col">
+              <SauronPanel state={state} cat={cat} dispatch={dispatch} part="hand" />
+            </Collapsible>
           )}
           <Collapsible id="log" icon="📜" label="Log" summary={logSummary} open={isPanelOpen('log')} onToggle={togglePanel}>
             <LogPane state={state} revealSide={viewerSide} />
@@ -1032,6 +1043,8 @@ export default function App() {
             </button>
           ))}
           <button onClick={() => doShadowReaction(null)}>Pass</button>
+          <button title="Don't ask again about these cards until the next hero turn" onClick={() => dispatch({ t: 'shadowReaction', cardId: null, skip: 'card' })}>Pass on these this turn</button>
+          <button title="Don't ask about any Shadow reaction until the next hero turn" onClick={() => dispatch({ t: 'shadowReaction', cardId: null, skip: 'turn' })}>Pass on all this turn</button>
         </div>
       )}
 

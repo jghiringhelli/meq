@@ -26,12 +26,14 @@ interface Props {
    *  so the figure selection is lifted up out of local state and controlled
    *  by the parent instead of being private to this panel. */
   moveFigureSel?: { kind: 'monster' | 'minion'; id: string; loc: string } | null;
+  /** 'hand' renders only the card hand (sidebar); 'actions' everything but the hand (floating). */
+  part?: 'hand' | 'actions';
   onSelectMoveFigure?: (sel: { kind: 'monster' | 'minion'; id: string; loc: string } | null) => void;
 }
 
 const locName = (cat: Catalog, id: LocationId) => cat.locations[id]?.name ?? id;
 
-export default function SauronPanel({ state, cat, dispatch, moveFigureSel, onSelectMoveFigure }: Props) {
+export default function SauronPanel({ state, cat, dispatch, moveFigureSel, onSelectMoveFigure, part }: Props) {
   const [mode, setMode] = useState<Mode>(null);
   const [plotPick, setPlotPick] = useState<string | null>(null);
   const [shadowPick, setShadowPick] = useState<string | null>(null);
@@ -151,6 +153,8 @@ export default function SauronPanel({ state, cat, dispatch, moveFigureSel, onSel
       </div>
     </div>
   );
+
+  if (part === 'hand') return s.setupInfluencePending || hp ? null : handView;
 
   if (s.setupInfluencePending) {
     const sp = s.setupInfluencePending;
@@ -482,7 +486,7 @@ export default function SauronPanel({ state, cat, dispatch, moveFigureSel, onSel
             </button>
           </div>
         )}
-      {handView}
+      {part !== 'actions' && handView}
     </div>
   );
 }

@@ -233,12 +233,9 @@ export function advancePlots(s: GameState, cat: Catalog, _late: boolean, log?: L
     .sort((a, b) => plotPriority(s, b.p) - plotPriority(s, a.p));
   const pick = ranked[0];
   if (!pick) {
-    // No hidden-intent leak (never names WHICH plot or its target location) —
-    // just the mechanical reason nothing happened, so a hero isn't left
-    // wondering whether the Plot Step silently did nothing wrong.
-    const unready = evaluated.filter((r) => !r.place.ok).length;
-    const unaffordable = evaluated.filter((r) => r.place.ok && s.sauron.influence < r.cost).length;
-    log?.(`Plot Step: ${candidates.length} plot card(s) in hand, none playable yet (${unready} board requirement not met, ${unaffordable} too costly for the current Shadow Pool)`);
+    // Public log: say only that no plot was played. Why (unmet board requirement,
+    // too costly) would reveal what is in Sauron's hand.
+    log?.('Plot Step: Sauron plays no plot this turn');
     return false;
   }
 
@@ -571,10 +568,11 @@ export function raiseShadowReaction(
   ctx: { heroId?: HeroId; isMinionCombat?: boolean }, resumeCombat = false,
 ): boolean {
   if (s.story.finale) return false;
-  if (s.shadowPlayedThisHeroTurn) return false;
+  if (s.shadowPlayedThisHeroTurn || s.shadowSkip?.all) return false;
   const target = reactionTarget(s, ctx);
   if (!target) return false;
-  const cands = reactionCandidates(s, cat, window, ctx, target);
+  const skipped = s.shadowSkip?.cards ?? [];
+  const cands = reactionCandidates(s, cat, window, ctx, target).filter((c) => !skipped.includes(c));
   if (!cands.length) return false;
   s.pendingShadowReaction = {
     window, heroId: ctx.heroId, isMinionCombat: ctx.isMinionCombat, resumeCombat,

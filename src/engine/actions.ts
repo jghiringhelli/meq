@@ -49,7 +49,7 @@ export type Action =
   | { t: 'combatOrPeril'; choice: 'combat' | 'peril' }
   | { t: 'choosePeril'; cardId: string }
   | { t: 'chooseChampion'; heroId: HeroId }
-  | { t: 'shadowReaction'; cardId: CardId | null }
+  | { t: 'shadowReaction'; cardId: CardId | null; skip?: 'turn' | 'card' }
   | { t: 'treeDecision'; optionIndex: number }
   | { t: 'sauronStoryStep' }
   | { t: 'sauronPlayPlot'; plotId: string; loc?: LocationId }
@@ -125,7 +125,7 @@ export function applyAction(state: GameState, cat: Catalog, action: Action): Gam
     case 'combatOrPeril': return resolveCombatOrPeril(state, cat, action.choice);
     case 'choosePeril': return choosePeril(state, cat, action.cardId);
     case 'chooseChampion': return chooseFinaleChampion(state, cat, action.heroId);
-    case 'shadowReaction': return resolveShadowReaction(state, cat, action.cardId);
+    case 'shadowReaction': return resolveShadowReaction(state, cat, action.cardId, action.skip);
     case 'treeDecision': return resolveTreeDecision(state, cat, action.optionIndex);
     case 'sauronStoryStep': return sauronStoryStep(state, cat);
     case 'sauronPlayPlot': return sauronPlayPlot(state, cat, action.plotId, action.loc);
