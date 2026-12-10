@@ -52,13 +52,13 @@ function baseState(): GameState { return newGame(cat, 1); }
 {
   const s = baseState();
   const h = s.heroes[0];
-  h.favor = 0; h.corruption = 2; s.sauron.influence = 5;
+  h.favor = 0; h.corruption = 2; s.sauron.influence = 1;
   applyOps(s, cat, h.id, [{ op: 'gainFavor', n: 2 }, { op: 'removeCorruption', n: 1 }], 'unit');
   assert(h.favor === 2 && h.corruption === 1, 'gainFavor + removeCorruption applied');
   applyOps(s, cat, h.id, [{ op: 'loseFavor', n: 5 }], 'unit');
   assert(h.favor === 0, 'loseFavor clamps at 0');
   applyOps(s, cat, null, [{ op: 'addInfluence', n: 3 }, { op: 'removeInfluence', n: 1 }], 'unit');
-  assert(s.sauron.influence === 7, 'influence ops applied globally (5+3-1)');
+  assert(s.sauron.influence === 3, 'influence ops applied globally (1+3-1)');
   const maxLife = cat.heroes[h.id].fortitude;
   h.life = maxLife;
   const beforeDamage = h.deck.length;

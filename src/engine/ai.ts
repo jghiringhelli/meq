@@ -408,13 +408,25 @@ export function drawMonsterToken(s: GameState, cat: Catalog, regionId: string): 
 }
 
 /** Send monster tokens (monsterIds, or 'blank' for a false rumor) removed from
- *  the board at `loc` to their region's token discard. */
+ *  the board at `loc` to a token discard. A token drawn from one region's pile
+ *  may be fielded in another region, so it returns to the nearest-matching bag
+ *  that actually has that token out; foes that never came from a bag (quest or
+ *  event placements) are dropped. */
 export function discardMonsterTokens(s: GameState, cat: Catalog, loc: string, tokens: string[]): void {
-  const regionId = cat.locations[loc]?.regionId;
-  if (!regionId || !cat.monsterBags[regionId] || !tokens.length) return;
-  ((s.sauron.monsterBagDiscards ||= {})[regionId] ||= []).push(...tokens);
-}
-/** One "Place Monster Token" command: draw a random face-down token from a
+  const home = cat.locations[loc]?.regionId;
+  const piles = s.sauron.monsterBagPiles ?? {};
+  const discards = (s.sauron.monsterBagDiscards ||= {});
+  for (const tok of tokens) {
+    for (const r of [home, ...Object.keys(cat.monsterBags)]) {
+      const bag = r ? cat.monsterBags[r] : undefined;
+      if (!r || !bag || piles[r] === undefined) continue;
+      const cap = tok === 'blank' ? bag.blanks : (bag.tokens.find((t) => t.monsterId === tok)?.count ?? 0);
+      const disc = (discards[r] ||= []);
+      const held = piles[r].filter((x) => x === tok).length + disc.filter((x) => x === tok).length;
+      if (held < cap) { disc.push(tok); break; }
+    }
+  }
+}/** One "Place Monster Token" command: draw a random face-down token from a
  *  region that HOLDS INFLUENCE (rules prerequisite) and field it near a hero.
  *  A blank draw is a "false rumor" — the command is still spent (returns true)
  *  but no monster reaches the board. Returns true if the command executed. */
