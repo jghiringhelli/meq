@@ -16,6 +16,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Peer, { type DataConnection, type PeerOptions } from 'peerjs';
 import type { Roster } from 'boardgame-kit/roles';
 import { getLocalPlayerId } from 'boardgame-kit/identity';
+import { bindIdentity, getLocalPlayerToken, IDENTITY_MISMATCH } from './identity';
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no easily-confused chars
 export function newGameCode(len = 5): string {
@@ -56,13 +57,15 @@ export interface PeerInfo { playerId: string; name: string }
 
 /** Wire protocol, generic over the game's state/action/seat types. */
 export type Msg<TState, TAction, TSeat extends string> =
-  | { type: 'hello'; name: string; playerId: string }
+  | { type: 'hello'; name: string; playerId: string; token?: string }
   | { type: 'state'; state: TState }
   | { type: 'roster'; roster: Roster<TSeat> }
   | { type: 'action'; action: TAction }
   | { type: 'claim'; seat: TSeat }
   | { type: 'release'; seat: TSeat }
-  | { type: 'kicked' };
+  | { type: 'kicked' }
+  | { type: 'rejected'; reason: string }
+  | { type: 'denied'; reason: string };
 
 export interface SessionCallbacks<TState, TAction, TSeat extends string> {
   /** Host: a client (or the host UI) submitted an action. Apply + rebroadcast. */
@@ -84,6 +87,10 @@ export interface SessionCallbacks<TState, TAction, TSeat extends string> {
   onLeave?: (playerId: string) => void;
   /** Client: the host kicked us. */
   onKicked?: () => void;
+  /** Client: the host refused one of our actions (eason is short text). */
+  onRejected?: (reason: string) => void;
+  /** Host: a hello was refused because its token did not match the id's bound token. */
+  onIdentityMismatch?: (playerId: string) => void;
 }
 
 export interface Net<TState, TAction, TSeat extends string> {
@@ -107,6 +114,8 @@ export interface Net<TState, TAction, TSeat extends string> {
   broadcastRoster: (roster: Roster<TSeat>) => void;
   /** Host: disconnect a player. */
   kick: (playerId: string) => void;
+  /** Host → one client: tell them an action was refused. */
+  sendRejected: (playerId: string, reason: string) => void;
 }
 
 /**
@@ -136,6 +145,7 @@ export function useGameSession<TState, TAction, TSeat extends string>(
   const personaToConnRef = useRef<Map<string, string>>(new Map());  // persistent id → network peer-id
   const connToPersonaRef = useRef<Map<string, string>>(new Map());  // network peer-id → persistent id
   const hostConnRef = useRef<DataConnection | null>(null);          // client: conn to host
+  const tokensRef = useRef<Map<string, string>>(new Map());         // host: persistent id → secret token (never broadcast)
   const blockedRef = useRef<Set<string>>(new Set());                // host: kicked persistent ids, refused for the rest of the session
   const cbsRef = useRef(cbs);
   cbsRef.current = cbs;
@@ -149,6 +159,7 @@ export function useGameSession<TState, TAction, TSeat extends string>(
   const createHost = useCallback(async (): Promise<string> => {
     const code = newGameCode();
     blockedRef.current.clear();
+    tokensRef.current.clear();
     const peer = new Peer(toPeerId(code), peerOptions(opts));
     peerRef.current = peer;
     return new Promise<string>((resolve, reject) => {
@@ -173,6 +184,13 @@ export function useGameSession<TState, TAction, TSeat extends string>(
             const bound = connToPersonaRef.current.get(conn.peer);
             if (bound && bound !== hid) return;
             if (blockedRef.current.has(hid)) { send(conn, { type: 'kicked' }); conn.close(); return; }
+            const hello = msg as { token?: unknown };
+            if (!bindIdentity(tokensRef.current, hid, hello.token)) {
+              send(conn, { type: 'denied', reason: IDENTITY_MISMATCH });
+              cbsRef.current.onIdentityMismatch?.(hid);
+              setTimeout(() => conn.close(), 200);
+              return;
+            }
             msg.name = String(msg.name ?? '').slice(0, 40) || 'Player';
             personaToConnRef.current.set(msg.playerId, conn.peer);
             connToPersonaRef.current.set(conn.peer, msg.playerId);
@@ -229,16 +247,18 @@ export function useGameSession<TState, TAction, TSeat extends string>(
           setRole('client');
           setGameId(code);
           setConnected(true);
-          send(conn, { type: 'hello', name, playerId: myId });
+          send(conn, { type: 'hello', name, playerId: myId, token: getLocalPlayerToken() });
           resolve();
         });
         conn.on('data', (raw) => {
           const msg = raw as M;
           if (msg.type === 'state') cbsRef.current.onState?.(msg.state);
           else if (msg.type === 'roster') cbsRef.current.onRoster?.(msg.roster);
+          else if (msg.type === 'rejected') cbsRef.current.onRejected?.(String(msg.reason ?? '').slice(0, 120));
+          else if (msg.type === 'denied') { setError(`Cannot join: ${String(msg.reason ?? IDENTITY_MISMATCH).slice(0, 80)}. Another device may be using your player id.`); setConnected(false); }
           else if (msg.type === 'kicked') { cbsRef.current.onKicked?.(); leave(); }
         });
-        conn.on('close', () => { setConnected(false); setError('Disconnected from host.'); });
+        conn.on('close', () => { setConnected(false); setError((e) => (e?.startsWith('Cannot join') ? e : 'Disconnected from host.')); });
       });
       peer.on('error', (e) => { setError(String(e)); reject(e); });
     });
@@ -291,10 +311,16 @@ export function useGameSession<TState, TAction, TSeat extends string>(
     cbsRef.current.onLeave?.(pid);
   }, []);
 
+  const sendRejected = useCallback((pid: string, reason: string) => {
+    const connId = personaToConnRef.current.get(pid);
+    const conn = connId ? connsRef.current.get(connId) : undefined;
+    if (conn) send(conn, { type: 'rejected', reason });
+  }, []);
+
   useEffect(() => () => { peerRef.current?.destroy(); }, []);
 
   return {
     role, gameId, playerId, connected, error, peers,
-    createHost, join, leave, sendAction, claimSeat, broadcastState, broadcastRoster, kick,
+    createHost, join, leave, sendAction, claimSeat, broadcastState, broadcastRoster, kick, sendRejected,
   };
 }
