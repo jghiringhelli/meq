@@ -9,6 +9,7 @@ import type {
 import { shuffle, nextInt } from './rng';
 import { clone, moveHero, defeatHero, grantTraining } from './mechanics';
 import { log } from './log';
+import { heroIsHuman } from './control';
 import { requestChoice } from './choices';
 import { adjacentLocations } from './sauronPlay';
 import { resolveBout } from './effects';
@@ -575,7 +576,7 @@ function runBout(s: GameState, cat: Catalog): GameState {
   // opponent's card unless it matches. Declared as the type the opponent just
   // played (predicting a repeat), defaulting to melee (see combat-declaration todo).
   if (aCard && !out.attacker.canceled && (aCard.effectKey === 'heightened_senses' || aCard.effectKey === 'outmaneuver')) {
-    if (s.humanSide === 'Hero') pc.declarePending = true; // the player declares the type
+    if (heroIsHuman(s, pc.attacker.refId)) pc.declarePending = true; // the player declares the type
     else pc.carry.attacker.push({ cancelOppUnlessType: (pc.lastType.defender as CombatType) ?? 'melee' });
   }
 
@@ -710,7 +711,7 @@ function endCombat(s: GameState, cat: Catalog, result: 'attacker' | 'defender' |
     // exhausted) he stays put. The monster remains on the map and the battle ends.
     if (result === 'escape') {
       const adjs = adjacentLocations(cat, hero.location);
-      if (s.humanSide === 'Hero' && adjs.length > 1) {
+      if (heroIsHuman(s, hero.id) && adjs.length > 1) {
         requestChoice(s, {
           id: `escape-move-${hero.id}`, seat: hero.seat, kind: 'escape-move',
           prompt: `${hero.id} breaks off the battle — move to which adjacent location?`,

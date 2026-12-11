@@ -49,7 +49,7 @@ import { placementTargets } from './engine/influence';
 import { advanceHeroSide, aiChoice, applyHeroAction, describeHeroAction, missionAware, mulberry32 } from './engine/heroAI';
 import type { HeroAction } from './engine/heroAI';
 import { useGameSession } from './net/session';
-import { emptyRoster, rolesOf, mayDispatch, SAURON_ROLE, markDisconnected, markReconnected, type Roster } from './net/roles';
+import { emptyRoster, rolesOf, mayDispatch, SAURON_ROLE, markDisconnected, markReconnected, isAiHeroRole, aiHeroesFromRoster, type Roster } from './net/roles';
 import { redactFor } from './net/redact';
 import { applyRemoteAction, claimRole as hostClaimRole, dropPlayer } from './net/host';
 import {
@@ -227,8 +227,26 @@ export default function App() {
     if (net.role !== 'host' || !roster) return;
     const sauronClaim = roster[SAURON_ROLE];
     const wantSide: Side = sauronClaim?.kind === 'human' ? 'Sauron' : 'Hero';
-    setState((s) => (s && s.humanSide !== wantSide ? { ...s, humanSide: wantSide } : s));
+    // Per-hero control (mixed teams): a hero is human iff a human holds its role.
+    setState((s) => {
+      if (!s) return s;
+      const ai = aiHeroesFromRoster(s, roster);
+      const same = s.aiHeroes && s.aiHeroes.length === ai.length && s.aiHeroes.every((id, i) => id === ai[i]);
+      return s.humanSide !== wantSide || !same ? { ...s, humanSide: wantSide, aiHeroes: ai } : s;
+    });
   }, [net.role, roster]);
+
+  // A hero's seat was released (or became AI) while a decision of theirs was open on
+  // Sauron's turn (the Hero-side driver below is not running): the AI answers it.
+  useEffect(() => {
+    if (net.role !== 'host' || !roster || !catalog) return;
+    setState((s) => {
+      if (!s || s.winner || s.activeSide === 'Hero') return s;
+      const t = s.pendingTree;
+      if (t?.actor === 'hero' && isAiHeroRole(roster, t.heroId)) return autoResolvePendingTree(s, catalog);
+      return s;
+    });
+  }, [net.role, roster, catalog, state?.pendingTree]);
 
   // Sauron's seat was released (the 3-minute grace expired) while a decision of his was open:
   // the AI answers it so the game cannot hang.
@@ -255,8 +273,7 @@ export default function App() {
   const isAiHero = useCallback((heroId: HeroId): boolean => {
     if (net.role !== 'host') return state?.humanSide === 'Sauron';
     if (!roster) return true; // freshly hosted, nobody has claimed anything yet
-    const c = roster[heroId];
-    return !c || c.kind !== 'human' || c.connected === false;
+    return isAiHeroRole(roster, heroId);
   }, [net.role, roster, state?.humanSide]);
 
   // A choice owed by an AI-controlled hero (e.g. Training picked during Sauron's Event

@@ -19,6 +19,7 @@ import { placeCharacterUnique } from './characters';
 import { addShadowPool, clamp, grantTraining, raiseAttribute, bestStatToRaise, clone, defeatHero, gameStage } from './mechanics';
 import { dealHeroDamage, heroDefeated, recoverHero, syncLife, handIntoLife } from './heroLife';
 import { log } from './log';
+import { heroIsHuman } from './control';
 import { addCardInfluence, removeInfluenceAt, subRegionInfluenceTotal, influenceAt, isHaven, isPerilous, monsterPlaceable, graphDistance } from './influence';
 import { adjacentLocations, reserveMinions } from './sauronPlay';
 import { drawMonsterToken, discardMonsterTokens } from './ai';
@@ -1299,12 +1300,12 @@ export function treeActor(sourceKind: TreeSource, cardId: string): 'hero' | 'sau
 /** Is the given decision `actor` currently a HUMAN player (who must be prompted)
  *  rather than an AI (which auto-picks)? Mirrors `sauronAuto` without importing
  *  it (avoids a module cycle): Sauron is human only when the human plays Sauron
- *  and reactions are not auto-resolved; heroes are human when the human plays
- *  the hero side. */
-export function treeActorIsHuman(s: GameState, actor: 'hero' | 'sauron'): boolean {
+ *  and reactions are not auto-resolved; a hero decision is human per the
+ *  deciding `heroId` (mixed teams, see `heroIsHuman`). */
+export function treeActorIsHuman(s: GameState, actor: 'hero' | 'sauron', heroId?: string): boolean {
   return actor === 'sauron'
     ? (s.humanSide === 'Sauron' && !s.sauronReactsAuto)
-    : s.humanSide === 'Hero';
+    : heroIsHuman(s, heroId);
 }
 
 /** Start the next queued "Each hero…" event tree for a human hero. Runs each
@@ -1341,7 +1342,7 @@ export interface TreeCtx {
 export function stepResolveTree(
   s: GameState, cat: Catalog, tree: EffTree, ctx: TreeCtx, decisions: number[] = [],
 ): boolean {
-  const human = treeActorIsHuman(s, ctx.actor);
+  const human = treeActorIsHuman(s, ctx.actor, ctx.heroId);
   let dec = decisions;
   for (let guard = 0; guard < 64; guard++) {
     const plan = planEncounter(s, cat, ctx.heroId, tree, dec);
