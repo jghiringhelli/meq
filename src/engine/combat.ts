@@ -607,6 +607,8 @@ function runBout(s: GameState, cat: Catalog): GameState {
   }
 
   // A combatant brought to 0 is defeated (step 3f) before any Retreat/break-off can take effect.
+  // Both at 0 simultaneously: no winner — the foe is defeated AND the hero is defeated.
+  if (pc.defender.life <= 0 && heroDefeated(pc.attacker)) return endCombat(s, cat, 'attacker', `${pc.defender.name} and ${pc.attacker.name} both defeated`, true);
   if (pc.defender.life <= 0) return endCombat(s, cat, 'attacker', `${pc.defender.name} defeated`);
   if (heroDefeated(pc.attacker)) return endCombat(s, cat, 'defender', `${pc.attacker.name} defeated`);
   if (out.escape) {
@@ -639,7 +641,7 @@ function moveToDiscard(c: Combatant, cid: CardId): void {
   if (i >= 0) { c.hand.splice(i, 1); c.discard.push(cid); }
 }
 
-function endCombat(s: GameState, cat: Catalog, result: 'attacker' | 'defender' | 'escape' | 'standoff', reason: string): GameState {
+function endCombat(s: GameState, cat: Catalog, result: 'attacker' | 'defender' | 'escape' | 'standoff', reason: string, simultaneous = false): GameState {
   const pc = s.pendingCombat!;
   pc.resolved = true; pc.result = result;
   const logStart = s.log.length;
@@ -694,6 +696,12 @@ function endCombat(s: GameState, cat: Catalog, result: 'attacker' | 'defender' |
         if (r.training) grantTraining(s, cat, hero, r.training);
         rewards.splice(i, 1);
         log(s, 'combat', hero.id, `defeated the foe — gains ${[r.favor ? `${r.favor} favor` : '', r.training ? 'training' : ''].filter(Boolean).join(' + ')}`);
+      }
+    }
+    if (simultaneous) {
+      defeatHero(s, cat, hero);
+      if (sauronAuto(s)) {
+        playShadowReaction(s, cat, 'hero-defeated', { heroId: hero.id }, (m) => log(s, 'sauron', 'Sauron', m));
       }
     }
   } else if (result === 'escape' || result === 'standoff') {
@@ -778,7 +786,7 @@ function endCombat(s: GameState, cat: Catalog, result: 'attacker' | 'defender' |
   // raised only now, once combat is fully finalized (pendingCombat cleared), so
   // resolving it cannot corrupt mid-combat state. The automa already played its
   // card inline above.
-  if (result === 'defender' && !sauronAuto(s) && !s.winner) {
+  if ((result === 'defender' || simultaneous) && !sauronAuto(s) && !s.winner) {
     raiseShadowReaction(s, cat, 'hero-defeated', { heroId: hero.id });
   }
   // Post-combat "what happened" recap for the human UI (App.tsx renders a

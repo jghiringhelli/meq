@@ -26,8 +26,6 @@ Found in the pre-beta fidelity audit and not fixed yet. Reports and PRs welcome.
 
 ## Pre-launch audit (remaining items)
 Most items from the pre-launch audit are fixed (token discard and refill, event scopes, influence cap, minion healing, Peril triggers, combat ordering, Shadow Pool cap, Grievous Loss). Left open:
-- Simultaneous 0 life: the rulebook does not say who prevails and it would need a new oth defeated outcome; the hero is checked first.
-- A hero choosing which damage card to take needs new UI; the card is still chosen automatically.
 - The Event-step hero choice for Sauron choose one hero only applies when more than one hero is active.
 
 ## Network

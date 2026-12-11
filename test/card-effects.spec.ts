@@ -1275,3 +1275,84 @@ void label;
 void evalMetric;
 void combatCards;
 void encounters;
+
+
+import { isPerilous, nearGothmog, placementCap } from '../src/engine/influence';
+import { addShadowPool } from '../src/engine/mechanics';
+import { woundedMinions, healMinionUpTo4 } from '../src/engine/sauronPlay';
+import { applyAtom as applyAtomX } from '../src/engine/encounter';
+
+describe('Stronghold influence caps extension placement', () => {
+  it('a neighbour of a Stronghold holding 1 influence (max higher) caps at 1', () => {
+    const s = freshGame();
+    const sh = Object.values(cat.locations).find((l) => l.kind === 'stronghold' && (l.strongholdMax ?? 0) >= 2)!;
+    const nb = cat.edges.map((e) => (e.a === sh.id ? e.b : e.b === sh.id ? e.a : null))
+      .find((id) => id && cat.locations[id].kind === 'region' || (id && cat.locations[id].kind !== 'haven' && cat.locations[id].kind !== 'stronghold'))!;
+    s.sauron.locationInfluence = { [sh.id]: 1 };
+    expect(placementCap(s, cat, nb)).toBe(1);
+    s.sauron.locationInfluence = { [sh.id]: 2 };
+    expect(placementCap(s, cat, nb)).toBe(2);
+  });
+});
+
+describe('minion healing', () => {
+  const mid = Object.values(cat.minions).sort((a, b) => b.health - a.health)[0].id;
+  const wound = (s: ReturnType<typeof freshGame>, loc: string, hp: number) => {
+    s.map.minionsAt = { [loc]: [mid] };
+    s.map.minionHealth = { [mid]: hp };
+    for (const k of Object.keys(s.map.heroesAt)) s.map.heroesAt[k] = [];
+  };
+  it('heals at most 4 and never past full health', () => {
+    const s = freshGame();
+    const full = cat.minions[mid].health;
+    wound(s, 'bree', 1);
+    expect(healMinionUpTo4(s, cat, mid)).toBe(true);
+    expect(s.map.minionHealth![mid]).toBe(Math.min(full, 5));
+  });
+  it('cannot heal a minion standing on a hero\'s location', () => {
+    const s = freshGame();
+    wound(s, 'bree', 1);
+    s.map.heroesAt['bree'] = [s.heroes[0].id];
+    expect(woundedMinions(s, cat)).not.toContain(mid);
+    expect(healMinionUpTo4(s, cat, mid)).toBe(false);
+    expect(s.map.minionHealth![mid]).toBe(1);
+  });
+});
+
+describe('Gothmog aura and Shadow Pool cap', () => {
+  it('Gothmog\'s location and its neighbours are perilous even with no influence', () => {
+    const s = freshGame();
+    s.sauron.locationInfluence = {};
+    const gid = Object.values(cat.minions).find((m) => /gothmog/i.test(m.name))!.id;
+    const calm = Object.values(cat.locations).find((l) => l.kind !== 'haven' && !l.perilous)!.id;
+    expect(isPerilous(s, cat, calm, 9)).toBe(false);
+    s.map.minionsAt = { [calm]: [gid] };
+    expect(nearGothmog(s, cat, calm)).toBe(true);
+    expect(isPerilous(s, cat, calm, 9)).toBe(true);
+    const nb = cat.edges.map((e) => (e.a === calm ? e.b : e.b === calm ? e.a : null)).find((x) => x && cat.locations[x].kind !== 'haven' && !cat.locations[x].perilous)!;
+    expect(isPerilous(s, cat, nb, 9)).toBe(true);
+  });
+  it('card gains to the Shadow Pool stop at 4 x the game stage', () => {
+    const s = freshGame();
+    s.story.sauronProgress = 0;
+    s.sauron.influence = 3;
+    expect(addShadowPool(s, 100)).toBe(1);
+    expect(s.sauron.influence).toBe(4);
+    expect(addShadowPool(s, 5)).toBe(0);
+  });
+});
+
+describe('His Arm Has Grown Long', () => {
+  it('forcePeril on a calm location makes Sauron draw Peril cards', () => {
+    const s = freshGame();
+    const h = s.heroes[0];
+    const loc = Object.values(cat.locations).find((l) => l.kind !== 'haven' && !l.perilous)!.id;
+    h.location = loc;
+    s.sauron.locationInfluence = {};
+    s.sauron.perilDiscard = [];
+    const card = cat.shadow['shadow-his-arm-has-grown-long'];
+    expect(JSON.stringify(card.tree)).toContain('forcePeril');
+    applyAtomX(s, cat, h.id, { op: 'forcePeril' });
+    expect(s.sauron.perilDiscard!.length).toBeGreaterThanOrEqual(3);
+  });
+});
