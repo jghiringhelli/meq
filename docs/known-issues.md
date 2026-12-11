@@ -21,15 +21,12 @@ Found in the pre-beta fidelity audit and not fixed yet. Reports and PRs welcome.
 ## UI
 - Secret mission progress is shown (fulfilled right now / not yet). Finale champion is chosen by a human hero team; disabled action buttons explain why on hover.
 - Local play has one human side; "hot-seat" (two humans) is done online, so there is no "pass device" screen. `docs/ui.md` may be outdated.
-- No "step by step / summary" toggle for AI-hero turns when a human plays Sauron: it would change the AI driver loop, not just the UI. Sauron always steps one action at a time.
-- The host gets no toast when a remote client's action is rejected (the rejection happens in the net layer), and the client gets no feedback either.
 
 ## Pre-launch audit (remaining items)
 Most items from the pre-launch audit are fixed (token discard and refill, event scopes, influence cap, minion healing, Peril triggers, combat ordering, Shadow Pool cap, Grievous Loss). Left open:
 - The Event-step hero choice for Sauron choose one hero only applies when more than one hero is active.
 
 ## Network
-- Peer identity is a client-chosen persistent id (no session token): treat online games as friends-only. A client cannot take another player's open seat, release it, or send malformed actions, but a determined peer who knows another player's id could impersonate them.
 - A hero's disconnect likewise keeps the seat (and open decisions) on hold for the grace period, then the AI takes over that hero.
 - A location's reveal is dropped when a token the hero never saw arrives, so tokens already seen there go face-down again.
 - The full redacted state, including the log, is resent on every change.

@@ -81,5 +81,19 @@ test('playing Sauron: choose starting hand, then step through the heroes', async
   // Either the step's result, or a Shadow-card reaction window for the human Sauron.
   await expect(step.locator('.hero-step-results').or(page.locator('.banner.shadow-reaction'))).toBeVisible({ timeout: 5_000 });
 
+  // 6. The per-session toggle: Summary plays the AI heroes' whole turn and recaps it in a dismissible panel.
+  const mode = page.getByLabel('AI hero turn display');
+  await expect(mode).toHaveValue('step');
+  await mode.selectOption('summary');
+  await expect(page.locator('.hero-summary').or(page.locator('.banner.combat-or-peril, .banner.shadow-reaction, .choice-overlay'))).not.toHaveCount(0, { timeout: 10_000 });
+  await expect(page.locator('.hero-step-panel:not(.hero-summary)')).toHaveCount(0);
+  const recap = page.locator('.hero-summary');
+  if (await recap.isVisible().catch(() => false)) {
+    await expect(recap).toContainText('What the heroes did');
+    await recap.getByRole('button', { name: 'Dismiss' }).click();
+    await expect(recap).toHaveCount(0);
+  }
+  await mode.selectOption('step');
+
   expect(errors, errors.join('\n')).toEqual([]);
 });

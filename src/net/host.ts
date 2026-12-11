@@ -19,27 +19,44 @@ import { mayDispatch, allRoles, rolesOf, SAURON_ROLE, type Roster, type RoleId }
 export function applyRemoteAction(
   game: GameState, roster: Roster | null, cat: Catalog, playerId: string, action: Action,
 ): GameState {
+  const r = checkRemoteAction(game, roster, cat, playerId, action);
+  return r.ok ? r.state : game;
+}
+
+export type RejectReason = 'not-your-role' | 'not-your-turn' | 'invalid';
+export type RemoteResult = { ok: true; state: GameState } | { ok: false; reason: RejectReason; detail?: string };
+
+/** Short text sent to the offending client ("rejected: <reason>"). */
+export function rejectionMessage(reason: string): string {
+  return `rejected: ${reason}`;
+}
+
+/** Like applyRemoteAction, but says WHY an action was refused. */
+export function checkRemoteAction(
+  game: GameState, roster: Roster | null, cat: Catalog, playerId: string, action: Action,
+): RemoteResult {
   // A crafted or stale action must never take the host down or replace its state.
-  if (!action || typeof action !== 'object' || typeof (action as { t?: unknown }).t !== 'string') return game;
+  if (!action || typeof action !== 'object' || typeof (action as { t?: unknown }).t !== 'string') return { ok: false, reason: 'invalid' };
   try {
-    if (roster && !mayDispatch(roster, playerId, false, game, action, cat)) return game;
+    if (roster && !mayDispatch(roster, playerId, false, game, action, cat)) return { ok: false, reason: 'not-your-role' };
     return applyRemoteChecked(game, cat, action);
   } catch (e) {
     console.warn('Remote action rejected:', action, e);
-    return game;
+    const detail = e instanceof Error ? e.message : String(e);
+    return { ok: false, reason: /turn|not active|phase/i.test(detail) ? 'not-your-turn' : 'invalid', detail };
   }
 }
 
-function applyRemoteChecked(game: GameState, cat: Catalog, action: Action): GameState {
+function applyRemoteChecked(game: GameState, cat: Catalog, action: Action): RemoteResult {
   // Face-down monster tokens reach clients as '?': the hero engages "a token", the
   // host resolves which one (the first engageable foe).
   if (action.t === 'engage' && action.monsterId === HIDDEN) {
     const first = engageableMonsters(game, action.heroId)[0];
-    if (!first) return game;
+    if (!first) return { ok: false, reason: 'invalid' };
     action = { ...action, monsterId: first };
   }
-  if (action.t === 'tradeFavor' && !(Number.isInteger(action.n) && action.n > 0 && action.n < 100)) return game;
-  return applyAction(game, cat, action);
+  if (action.t === 'tradeFavor' && !(Number.isInteger(action.n) && action.n > 0 && action.n < 100)) return { ok: false, reason: 'invalid' };
+  return { ok: true, state: applyAction(game, cat, action) };
 }
 
 /** Claim or release a role, returning the next roster (immutable). */

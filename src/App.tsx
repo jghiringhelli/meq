@@ -42,6 +42,7 @@ import TravelModal from './play/TravelModal';
 import { useInspect } from './play/CardInspector';
 import ReportBugModal from './play/ReportBugModal';
 import { toast } from './play/Toast';
+import { loadHeroStepMode, saveHeroStepMode, playHeroTurnSummary, type HeroStepMode } from './play/heroSummary';
 import DialogFocus from './play/DialogFocus';
 import { getUserArt, heroArt } from './data/art';
 import { pendingHeroTasks } from './engine/turnTasks';
@@ -51,7 +52,7 @@ import type { HeroAction } from './engine/heroAI';
 import { useGameSession } from './net/session';
 import { emptyRoster, rolesOf, mayDispatch, SAURON_ROLE, markDisconnected, markReconnected, isAiHeroRole, aiHeroesFromRoster, type Roster } from './net/roles';
 import { redactFor } from './net/redact';
-import { applyRemoteAction, claimRole as hostClaimRole, dropPlayer } from './net/host';
+import { applyRemoteAction, checkRemoteAction, rejectionMessage, claimRole as hostClaimRole, dropPlayer } from './net/host';
 import {
   saveGame, loadSavedGame, recordCompletedGame, listSavedGames, deleteSavedGame,
   loadHistory, type HistoryEntry,
@@ -116,6 +117,11 @@ export default function App() {
   const [heroPanel, setHeroPanel] = useState<
     { heroId?: HeroId; act?: HeroAction; text?: string; results: string[] } | null
   >(null);
+  // 'step': a panel per AI hero action (Continue); 'summary': the AI heroes play the whole turn, then one dismissible recap.
+  const [heroStepMode, setHeroStepModeState] = useState<HeroStepMode>(loadHeroStepMode);
+  const setHeroStepMode = (m: HeroStepMode) => { setHeroStepModeState(m); saveHeroStepMode(m); setHeroPanel(null); };
+  const [heroSummary, setHeroSummary] = useState<string[] | null>(null);
+  const summaryFrom = useRef(-1);
   const [sauronMin, setSauronMin] = useState(false);
   const [topDock, setTopDock] = useState<HTMLElement | null>(null);
   const [bottomDock, setBottomDock] = useState<HTMLElement | null>(null);
@@ -135,7 +141,7 @@ export default function App() {
     if (lines.length && state.humanSide !== 'Sauron') setSauronReport(lines);
   }, [state?.activeSide, state?.log.length]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (state?.activeSide === 'Sauron') lastActLogLen.current = -1;
+    if (state?.activeSide === 'Sauron') { lastActLogLen.current = -1; summaryFrom.current = -1; }
   }, [state?.activeSide]);
 
   // ---- Multiplayer session (host-authoritative). Off by default (solo play). ----
@@ -157,8 +163,20 @@ export default function App() {
     onRoster: (r) => setRoster(r),
     onRemoteAction: (playerId, action) => {
       if (!catalog) return;
+      const cur = stateRef.current;
+      if (cur) {
+        const res = checkRemoteAction(cur, rosterRef.current, catalog, playerId, action);
+        if (!res.ok) {
+          netRef.current?.sendRejected(playerId, rejectionMessage(res.reason));
+          const who = netRef.current?.peers.find((p) => p.playerId === playerId)?.name ?? 'A player';
+          toast(`${who}'s action was rejected (${res.reason}).`, 'info');
+          return;
+        }
+      }
       setState((s) => (s ? applyRemoteAction(s, rosterRef.current, catalog, playerId, action) : s));
     },
+    onRejected: (reason) => toast(reason, 'error'),
+    onIdentityMismatch: () => toast('A connection was refused: identity mismatch.', 'error'),
     onJoin: (playerId) => {
       // Cancel any pending grace-period eviction — this persistent id is back.
       const pending = dropTimersRef.current.get(playerId);
@@ -320,6 +338,16 @@ export default function App() {
     // don't let the hero AI race ahead while a human Sauron is still laying
     // out the starting board.
     if (state.setupInfluencePending || state.setupHandPending) return;
+    if (net.role !== 'host' && state.humanSide === 'Sauron' && heroStepMode === 'summary') {
+      if (summaryFrom.current < 0 || summaryFrom.current > state.log.length) summaryFrom.current = state.log.length;
+      const r = playHeroTurnSummary(state, catalog, missionAware, heroRng.current, isAiHero, summaryFrom.current);
+      if (r.state !== state) {
+        summaryFrom.current = r.state.log.length;
+        setState(r.state);
+        if (r.lines.length) setHeroSummary((old) => [...(old ?? []), ...r.lines]);
+      }
+      return;
+    }
     if (net.role !== 'host' && state.humanSide === 'Sauron') {
       if (heroPanel?.act) return; // waiting for Sauron to press Continue
       const peek: { heroId?: HeroId; act?: HeroAction } = {};
@@ -338,7 +366,7 @@ export default function App() {
     }
     const next = advanceHeroSide(state, catalog, missionAware, heroRng.current, isAiHero);
     setState(next);
-  }, [catalog, state, net.role, isAiHero, heroPanel]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [catalog, state, net.role, isAiHero, heroPanel, heroStepMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Persist the in-progress game on every change; archive it when it ends.
   const saveWarned = useRef(false);
@@ -388,7 +416,7 @@ export default function App() {
   // Drop transient per-game UI state whenever the game is replaced or abandoned, so an old
   // game's prompt can never be applied to the next one.
   const resetTransient = useCallback(() => {
-    setHeroPanel(null); setSauronReport(null); setTravelTo(null); setSauronMoveFigureSel(null);
+    setHeroPanel(null); setHeroSummary(null); summaryFrom.current = -1; setSauronReport(null); setTravelTo(null); setSauronMoveFigureSel(null);
     lastActLogLen.current = -1;
   }, []);
 
@@ -1054,6 +1082,25 @@ export default function App() {
               setState(ns);
             }}>{heroPanel.act ? 'Continue ▶' : 'OK'}</button>
           </div>
+        </Docked>
+      )}
+      {net.role === 'off' && iControlSauron && state.heroes.some((h) => isAiHero(h.id)) && (
+        <Docked el={bottomDock} className="hero-step-mode">
+          <label>AI hero turns:{' '}
+            <select aria-label="AI hero turn display" value={heroStepMode} onChange={(e) => setHeroStepMode(e.target.value as HeroStepMode)}>
+              <option value="step">Step by step</option>
+              <option value="summary">Summary</option>
+            </select>
+          </label>
+        </Docked>
+      )}
+      {heroSummary && iControlSauron && (
+        <Docked el={bottomDock} className="hero-step-panel hero-summary">
+          <div className="hero-step-results">
+            <b>What the heroes did</b>
+            <ul>{heroSummary.slice(-30).map((r, i) => <li key={i}>{r}</li>)}</ul>
+          </div>
+          <div className="hero-step-next"><button className="primary" onClick={() => setHeroSummary(null)}>Dismiss</button></div>
         </Docked>
       )}
       {state.setupInfluencePending && !iControlSauron && (
