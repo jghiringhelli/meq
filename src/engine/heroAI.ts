@@ -1130,7 +1130,7 @@ function surveyOption(s: GameState, cat: Catalog, opts: { id: string }[]): strin
 }
 
 /** The option an AI hero takes for the pending choice. */
-function aiChoice(s: GameState, cat: Catalog, strat: HeroStrategy, rng: () => number): string {
+export function aiChoice(s: GameState, cat: Catalog, strat: HeroStrategy, rng: () => number): string {
   const pc = s.pendingChoice!;
   if (pc.kind === 'survey' && pc.options.length) return surveyOption(s, cat, pc.options);
   return strat.combatOption(s, cat, pc.options, rng);

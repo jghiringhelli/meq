@@ -133,6 +133,8 @@ export function deleteSavedGame(seed: number): void {
 
 /** Append a finished game to the persistent history and drop ITS live save. */
 export function recordCompletedGame(seed: number, state: GameState): void {
+  const dup = history.load().some((h) => h.seed === seed && h.winner === (state.winner ?? null) && h.round === state.round);
+  if (dup) { deleteSavedGame(seed); return; }
   history.record({
     seed,
     winner: state.winner ?? null,

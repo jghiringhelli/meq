@@ -9,6 +9,8 @@ import {
   canSurvey, moveTargets as moveTargetsFor, sauronCommandTargets, moveOptions, resolveChoice,
 } from './engine/game';
 import { applyAction, type Action } from './engine/actions';
+import { autoResolvePendingTree } from './engine/combat';
+import { choosePeril } from './engine/sauronmech';
 import Board from './play/Board';
 import CounterBar from './play/CounterBar';
 import PlotRow from './play/PlotRow';
@@ -44,7 +46,7 @@ import DialogFocus from './play/DialogFocus';
 import { getUserArt, heroArt } from './data/art';
 import { pendingHeroTasks } from './engine/turnTasks';
 import { placementTargets } from './engine/influence';
-import { advanceHeroSide, applyHeroAction, describeHeroAction, missionAware, mulberry32 } from './engine/heroAI';
+import { advanceHeroSide, aiChoice, applyHeroAction, describeHeroAction, missionAware, mulberry32 } from './engine/heroAI';
 import type { HeroAction } from './engine/heroAI';
 import { useGameSession } from './net/session';
 import { emptyRoster, rolesOf, mayDispatch, SAURON_ROLE, markDisconnected, markReconnected, type Roster } from './net/roles';
@@ -224,9 +226,24 @@ export default function App() {
   useEffect(() => {
     if (net.role !== 'host' || !roster) return;
     const sauronClaim = roster[SAURON_ROLE];
-    const wantSide: Side = (sauronClaim?.kind === 'human' && sauronClaim.connected !== false) ? 'Sauron' : 'Hero';
+    const wantSide: Side = sauronClaim?.kind === 'human' ? 'Sauron' : 'Hero';
     setState((s) => (s && s.humanSide !== wantSide ? { ...s, humanSide: wantSide } : s));
   }, [net.role, roster]);
+
+  // Sauron's seat was released (the 3-minute grace expired) while a decision of his was open:
+  // the AI answers it so the game cannot hang.
+  useEffect(() => {
+    if (net.role !== 'host' || !roster || !catalog) return;
+    if (roster[SAURON_ROLE]?.kind === 'human') return;
+    setState((s) => {
+      if (!s || s.winner) return s;
+      if (s.pendingTree?.actor === 'sauron') return autoResolvePendingTree(s, catalog);
+      if (s.pendingShadowReaction) return applyAction(s, catalog, { t: 'shadowReaction', cardId: null, skip: 'turn' });
+      if (s.pendingCombatOrPeril) return applyAction(s, catalog, { t: 'combatOrPeril', choice: 'combat' });
+      if (s.pendingPerilPick?.applicable.length) return choosePeril(s, catalog, s.pendingPerilPick.applicable[0]);
+      return s;
+    });
+  }, [net.role, roster, catalog, state?.pendingTree, state?.pendingShadowReaction, state?.pendingCombatOrPeril, state?.pendingPerilPick]);
 
   // Drive whichever hero roles are AI-controlled: in solo play (no roster)
   // that means the WHOLE hero side, only when a human plays Sauron (the
@@ -251,7 +268,7 @@ export default function App() {
     if (!pc || pc.seat === 'sauron' || state.activeSide === 'Hero') return;
     const hero = state.heroes.find((h) => h.seat === pc.seat);
     if (!hero || !isAiHero(hero.id)) return;
-    setState(resolveChoice(state, catalog, missionAware.combatOption(state, catalog, pc.options, heroRng.current)));
+    setState(resolveChoice(state, catalog, aiChoice(state, catalog, missionAware, heroRng.current)));
   }, [catalog, state, net.role, isAiHero]);
 
   // Finale champion: when every hero is AI-driven (online, nobody claimed them) the AI picks
@@ -1174,7 +1191,7 @@ export default function App() {
       )}
 
       {reportOpen && (
-        <ReportBugModal seed={seed} state={state} onClose={() => setReportOpen(false)} />
+        <ReportBugModal seed={seed} state={roster && net.role !== 'off' ? redactFor(state, rolesOf(roster, net.playerId)) : state} onClose={() => setReportOpen(false)} />
       )}
     </div>
   );
