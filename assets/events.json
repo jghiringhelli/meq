@@ -279,12 +279,13 @@
         "prompt": "Choose one",
         "options": [
           {
-            "label": "Heroes may remove 4 influence/monster tokens\nfrom any location in eriador,",
+            "label": "Remove up to 4 influence/monster tokens from any one location in Eriador",
             "cost": null,
             "eff": {
               "k": "op",
               "atom": {
-                "op": "discardRegionInfluence",
+                "op": "removeTokensInRegion",
+                "region": "Orange",
                 "n": 4
               }
             }
@@ -1283,11 +1284,24 @@
       ],
       "effectKind": "mechanical",
       "tree": {
-        "k": "op",
-        "atom": {
-          "op": "removeInfluence",
-          "n": 1
-        }
+        "k": "seq",
+        "steps": [
+          {
+            "k": "op",
+            "atom": {
+              "op": "moveCharacterFar",
+              "who": "Gandalf",
+              "min": 4
+            }
+          },
+          {
+            "k": "op",
+            "atom": {
+              "op": "removeInfluence",
+              "n": 1
+            }
+          }
+        ]
       },
       "partial": false
     },

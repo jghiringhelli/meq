@@ -148,11 +148,22 @@
       "region": "",
       "effectKey": "",
       "tree": {
-        "k": "op",
-        "atom": {
-          "op": "gainCorruption",
-          "n": 1
-        }
+        "k": "seq",
+        "steps": [
+          {
+            "k": "op",
+            "atom": {
+              "op": "gainCorruption",
+              "n": 1
+            }
+          },
+          {
+            "k": "op",
+            "atom": {
+              "op": "reusable"
+            }
+          }
+        ]
       },
       "partial": false
     },
@@ -184,8 +195,7 @@
             "eff": {
               "k": "op",
               "atom": {
-                "op": "gainCorruption",
-                "n": 1
+                "op": "gainCorruptionPick"
               }
             }
           }

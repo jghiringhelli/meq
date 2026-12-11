@@ -75,6 +75,11 @@ function applyPeril(s: GameState, cat: Catalog, heroId: HeroId, loc: string, dra
     drawn, chosen,
     note: 'Sauron draws three Perils and resolves the applicable one he chooses (the harshest).',
   };
+  // "Shuffle this card and the discard pile into the Peril deck" (Orc Scouts).
+  if (JSON.stringify(peril.tree).includes('"op":"reusable"')) {
+    s.sauron.perilDeck = shuffle(s, [...(s.sauron.perilDeck ?? []), ...(s.sauron.perilDiscard ?? [])]);
+    s.sauron.perilDiscard = [];
+  }
   const actor = treeActor('peril', chosen);
   if (treeActorIsHuman(s, actor, heroId)) {
     // The affected hero is human: pause for his printed choice (e.g. Ill-met

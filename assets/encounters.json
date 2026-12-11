@@ -1455,7 +1455,7 @@
         "then": {
           "k": "op",
           "atom": {
-            "op": "damage",
+            "op": "lifeToRest",
             "n": 5
           }
         }
@@ -4071,7 +4071,8 @@
           {
             "k": "op",
             "atom": {
-              "op": "addInfluence",
+              "op": "placeInfluenceInRegion",
+              "region": "Yellow",
               "n": 1
             }
           },

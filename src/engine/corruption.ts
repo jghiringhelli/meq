@@ -83,6 +83,32 @@ function applyImmediate(s: GameState, cat: Catalog, h: HeroState, id: CardId): s
   return tag;
 }
 
+/** The next n Corruption cards, without changing the deck (the keyed reshuffle is deterministic). */
+export function peekCorruption(s: GameState, n: number): CardId[] {
+  const tmp = { seed: s.seed, story: s.story, corruptionDeck: [...(s.corruptionDeck ?? [])], corruptionDiscard: [...(s.corruptionDiscard ?? [])] } as unknown as GameState;
+  const out: CardId[] = [];
+  for (let i = 0; i < n; i++) { const id = drawTop(tmp); if (id) out.push(id); }
+  return out;
+}
+
+/** "Sauron draws 2 Corruption cards and chooses 1 for the hero, discarding the other."
+ *  `pick` is the chosen index; the automa prefers a held (non-immediate) card. */
+export function gainCorruptionPick(s: GameState, cat: Catalog, heroId: HeroId, pick?: number): string {
+  const h = hero(s, heroId);
+  h.corruptionCards ??= [];
+  const ids: CardId[] = [];
+  for (let i = 0; i < 2; i++) { const id = drawTop(s); if (id) ids.push(id); }
+  if (!ids.length) return '+0 corruption';
+  const held = ids.findIndex((id) => !(cat.corruption[id]?.effectKey ?? '').startsWith('immediate-'));
+  const k = pick !== undefined && pick < ids.length ? pick : Math.max(0, held);
+  ids.forEach((id, i) => { if (i !== k) (s.corruptionDiscard ??= []).push(id); });
+  const id = ids[k];
+  if ((cat.corruption[id]?.effectKey ?? '').startsWith('immediate-')) return applyImmediate(s, cat, h, id);
+  h.corruptionCards.push(id);
+  h.corruption = (h.corruption ?? 0) + 1;
+  return `gains ${cat.corruption[id]?.name ?? id} (Sauron's pick of ${ids.length})`;
+}
+
 /** A hero gains `n` Corruption cards (rulebook p.26). Immediate cards resolve
  *  and return to the deck; the rest are held. Keeps the numeric mirror synced. */
 export function gainCorruption(s: GameState, cat: Catalog, heroId: HeroId, n: number): string {

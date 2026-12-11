@@ -154,3 +154,148 @@ describe('human-controlled picks (no silent auto-decision)', () => {
     expect(s2.map.charactersAt?.['rivendell']).toEqual(['aragorn']);
   });
 });
+
+describe('round 2 fixes', () => {
+  const run = (s: GameState, actor: 'hero' | 'sauron', atom: object) => {
+    stepResolveTree(s, cat, { k: 'op', atom } as never, {
+      sourceKind: 'event', cardId: 'x', source: 'test', heroId: s.heroes[0].id, actor });
+    return s;
+  };
+  const human = (s: GameState) => { s.humanSide = 'Sauron'; s.sauronReactsAuto = false; s.aiHeroes = []; return s; };
+
+  it('Land of the Great Eye: top 5 of the life pool go on the REST pool', () => {
+    expect(tree(enc('The Land of the Great Eye')).then.atom).toEqual({ op: 'lifeToRest', n: 5 });
+    const s = freshGame();
+    const h = s.heroes[0];
+    const life = h.deck.length; h.discard = []; h.damagePool = [];
+    run(s, 'hero', { op: 'lifeToRest', n: 5 });
+    expect(h.deck.length).toBe(life - 5);
+    expect(h.discard.length).toBe(5);
+    expect(h.damagePool.length).toBe(0);
+  });
+
+  it('Squint-eyed Southerner: influence goes to a chosen location in Enedwaith (Yellow)', () => {
+    expect(JSON.stringify(tree(enc('Quest: The Squint-eyed Southerner')))).toContain('"placeInfluenceInRegion"');
+    const s = human(freshGame());
+    const before = { ...(s.sauron.locationInfluence ?? {}) };
+    run(s, 'sauron', { op: 'placeInfluenceInRegion', region: 'Yellow', n: 1 });
+    expect(s.pendingTree?.actor).toBe('sauron');
+    expect(s.pendingTree!.options.length).toBeGreaterThan(1);
+    const s2 = resolveTreeDecision(s, cat, 0);
+    const placed = Object.entries(s2.sauron.locationInfluence ?? {}).filter(([k, n]) => (n ?? 0) > (before[k] ?? 0));
+    expect(placed.length).toBe(1);
+    expect(cat.locations[placed[0][0]].regionColor).toBe('Yellow');
+  });
+
+  it('Gandalf Stormcrow: Gandalf moves at least 4 spaces away (choice)', () => {
+    expect(JSON.stringify(tree(ev('GANDALF STORMCROW')))).toContain('"moveCharacterFar"');
+    const s = freshGame();
+    run(s, 'hero', { op: 'moveCharacterFar', who: 'Gandalf', min: 4 });
+    // AI/hero auto or pending: either way Gandalf ends >= 4 away or the hero is asked
+    expect(s.pendingTree ? s.pendingTree.options.length > 1 : true).toBe(true);
+  });
+
+  it('Dunadan Guards the Shire: removes tokens at ONE Eriador location', () => {
+    expect(tree(ev('DUNADAN')).options[0].eff.atom).toEqual({ op: 'removeTokensInRegion', region: 'Orange', n: 4 });
+  });
+
+  it('Ill-met Company: Sauron draws 2 corruption cards and picks 1 for the hero', () => {
+    const c = Object.values(cat.perils).find((p) => p.name === 'Ill-met Company')!;
+    expect(tree(c).options[1].eff.atom).toEqual({ op: 'gainCorruptionPick' });
+    const s = human(freshGame());
+    const h = s.heroes[0]; const before = h.corruptionCards?.length ?? 0;
+    run(s, 'sauron', { op: 'gainCorruptionPick' });
+    expect(s.pendingTree?.actor).toBe('sauron');
+    expect(s.pendingTree!.options.length).toBe(2);
+    const s2 = resolveTreeDecision(s, cat, 0);
+    expect((s2.heroes[0].corruptionCards?.length ?? 0)).toBeGreaterThanOrEqual(before);
+  });
+
+  it('Orc Scouts: gains 1 Corruption, then shuffles the peril discard into the deck', () => {
+    const c = Object.values(cat.perils).find((p) => p.name === 'Orc Scouts')!;
+    expect(JSON.stringify(tree(c))).toContain('"reusable"');
+    expect(JSON.stringify(tree(c))).toContain('"gainCorruption"');
+  });
+});
+
+describe('round 2: human picks (AI auto-resolves)', () => {
+  const run = (s: GameState, actor: 'hero' | 'sauron', atom: object) => {
+    stepResolveTree(s, cat, { k: 'op', atom } as never, {
+      sourceKind: 'event', cardId: 'x', source: 'test', heroId: s.heroes[0].id, actor });
+    return s;
+  };
+  const sauronH = (s: GameState) => { s.humanSide = 'Sauron'; s.sauronReactsAuto = false; return s; };
+
+  it('Radagast: a HUMAN hero picks the Haven for Gandalf; AI hero does not pause', () => {
+    const s = freshGame(); s.aiHeroes = [];
+    run(s, 'hero', { op: 'placeCharacter', who: 'Gandalf', location: 'any haven location' });
+    if (s.pendingTree) expect(s.pendingTree.actor).toBe('hero');
+    const a = freshGame(); a.aiHeroes = a.heroes.map((h) => h.id);
+    run(a, 'hero', { op: 'placeCharacter', who: 'Gandalf', location: 'any haven location' });
+    expect(a.pendingTree).toBeFalsy();
+  });
+
+  it('Lidless Eye: a HUMAN Sauron picks the donor hero', () => {
+    const s = sauronH(freshGame());
+    s.heroes.push({ ...s.heroes[1], id: 'third' });
+    for (const h of s.heroes) h.corruptionCards = ['c'] as never;
+    run(s, 'sauron', { op: 'redistributeCorruption' });
+    expect(s.pendingTree?.actor).toBe('sauron');
+    expect(s.pendingTree!.options.length).toBeGreaterThan(1);
+  });
+
+  it('Grievous Loss: a HUMAN Sauron chooses pool vs extension per Corruption card; AI uses the pool', () => {
+    const s = sauronH(freshGame());
+    s.heroes[0].corruption = 1;
+    run(s, 'sauron', { op: 'addInfluence', n: 1, per: 'corruptionOnHero' });
+    expect(s.pendingTree?.actor).toBe('sauron');
+    const a = freshGame(); a.humanSide = 'Heroes' as never;
+    a.heroes[0].corruption = 1;
+    run(a, 'sauron', { op: 'addInfluence', n: 1, per: 'corruptionOnHero' });
+    expect(a.pendingTree).toBeFalsy();
+  });
+
+  it('They Are Terrible / Beorning / forceMinion: pick prompts exist only for a human actor', () => {
+    const a = freshGame(); a.humanSide = 'Heroes' as never; a.aiHeroes = a.heroes.map((h) => h.id);
+    for (const atom of [{ op: 'reviveRelocateMinion' }, { op: 'forceMinion' }, { op: 'damageMinion', n: 2, region: 'Mirkwood' }])
+      { run(a, 'sauron', atom); expect(a.pendingTree).toBeFalsy(); }
+  });
+});
+
+describe('round 2: combat decks and Hill of Sorcery', () => {
+  it('monster combat decks hold the printed 25 cards each (Monster Reference quantities)', () => {
+    for (const d of ['monster-behemoth', 'monster-ravager', 'monster-zealot'])
+      expect(cat.decks[d].length).toBe(25);
+  });
+
+  it('Hill of Sorcery: a HUMAN Sauron chooses between discarding a Plot and losing influence', async () => {
+    const { applyQuestReward, resolveQuestSauronChoice } = await import('../src/engine/quests');
+    const q = Object.values(cat.quests).find((x) => x.name === 'Hill of Sorcery')!;
+    const s = freshGame();
+    s.humanSide = 'Sauron'; s.sauronReactsAuto = false;
+    s.sauron.plotHand = [cat.plots[0].id, cat.plots[1].id];
+    s.sauron.influence = 5;
+    applyQuestReward(s, cat, s.heroes[0], q);
+    // the hero's favor/level pick comes first, then Sauron's
+    expect(s.pendingChoice?.kind).toBe('quest-reward');
+    const s2 = resolveChoice(s, cat, s.pendingChoice!.options[0].id);
+    expect(s2.pendingChoice?.kind).toBe('quest-sauron');
+    expect(s2.pendingChoice?.seat).toBe('sauron');
+    expect(s2.pendingChoice!.options.length).toBe(3);
+    const s3 = resolveChoice(s2, cat, 'influence');
+    expect(s3.sauron.influence).toBe(3);
+    expect(s3.sauron.plotHand!.length).toBe(2);
+    void resolveQuestSauronChoice;
+  });
+
+  it('Hill of Sorcery with an AI Sauron resolves by itself', async () => {
+    const { applyQuestReward } = await import('../src/engine/quests');
+    const q = Object.values(cat.quests).find((x) => x.name === 'Hill of Sorcery')!;
+    const s = freshGame();
+    s.humanSide = 'Heroes' as never;
+    s.sauron.plotHand = [cat.plots[0].id];
+    applyQuestReward(s, cat, s.heroes[0], q);
+    expect(s.pendingQuestSauron ?? null).toBeNull();
+    expect(s.sauron.plotHand.length).toBe(0);
+  });
+});

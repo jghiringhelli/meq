@@ -7,7 +7,7 @@ Found in the pre-beta fidelity audit and not fixed yet. Reports and PRs welcome.
 
 ## Rules fidelity
 **Encounters**
-- #27 Land of the Great Eye, #85 and #41 were re-audited and match the printed text.
+- #85 and #41 were re-audited and match the printed text. #27 Land of the Great Eye was fixed: the top 5 cards of the life pool go on top of the rest pool (printed text), not the damage pool.
 - "Sauron may…" decisions are taken by a human Sauron (#23, #71, #88). In #68 ("allow Sauron to…") the printed choice belongs to the hero, so the hero decides.
 - Discarding items/corruption/cards, raising attributes and choosing monster-token locations are human choices. Character placements have a fixed printed location, so no choice is needed.
 
@@ -21,7 +21,9 @@ Found in the pre-beta fidelity audit and not fixed yet. Reports and PRs welcome.
 - A human Sauron chooses among equidistant nearest Havens after a hero is defeated (`pendingChoice`, seat `sauron`, kind `haven-tie`; the AI picks the Haven ringed by most influence). Online role map: `src/net/roles.ts` already routes `choice` with seat `sauron` to Sauron.
 - Human picks now pause (AI still auto-resolves) for: which Plot a hero counters, which Character a human Sauron moves (Thieves of Tharbad) or removes, and which location a monster token is removed from.
 - Text-fidelity fixes (see `test/card-text-fidelity.spec.ts`): Heavy Rains and Lost in the Shadows (Sauron moves the hero), Dangers, Both Real and Imagined (condition on monster tokens; the stat is blank in the printed dump, wisdom assumed), Lady of the Golden Wood, Cirdan (move is optional), Iarwain/Athelas (damage pool goes to the rest pool), and monster-token removal events (any location on the board).
-- Still open vs printed text: Squint-eyed Southerner (influence goes to the Shadow Pool instead of a location in Enedwaith), Radagast (Gandalf's Haven is auto-picked), Gandalf Stormcrow (missing "move Gandalf 4+ spaces away"), Dunadan Guards the Shire (influence only, not monster tokens, not Eriador-scoped), Lord of the Rings (Plot discard only, not Shadow), Ill-met Company (Sauron's draw-2-corruption pick), Orc Scouts (reshuffle into the Peril deck), Ithil-Stone (play immediately), Grievous Loss (stronghold extension choice), Land of the Great Eye (damage goes to the damage pool, printed: top of the rest pool; needs owner confirmation). Other auto-picks still open: damageMinion target (Beorning), removeNear (Brand, Edoras), multi-location spread influence, They Are Terrible, Lidless Eye donor.
+- Fixed in the second audit pass (all with tests): Squint-eyed Southerner (influence in a chosen Enedwaith location), Radagast (hero picks the Haven), Gandalf Stormcrow (Gandalf moves 4+ spaces away, then 1 influence leaves the Shadow Pool), Dunadan Guards the Shire (up to 4 monster/influence tokens at one Eriador location), Lord of the Rings (Plot or Shadow card from the discard), Ill-met Company (Sauron draws 2 and picks 1), Orc Scouts (shuffles itself and the Peril discard into the Peril deck), Ithil-Stone (place in hand or play immediately), Grievous Loss (pool or stronghold extension per Corruption card), the monster combat decks (25 cards each as printed, were 11) and Hill of Sorcery (a human Sauron chooses). A human actor now picks (AI auto-resolves) for: Beorning's minion, Brand/Edoras tokens, multi-location influence spreads, They Are Terrible, the Lidless Eye donor.
+- Audited with no mismatch: hero stats/abilities, quest texts and rewards, monster stats/abilities, hero and skill combat cards, missions.
+- Genuinely ambiguous (left as is): none beyond the blank Dangers stat noted above.
 
 ## UI
 - Secret mission progress is shown (fulfilled right now / not yet). Finale champion is chosen by a human hero team; disabled action buttons explain why on hover.

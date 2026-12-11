@@ -2,7 +2,7 @@
 import type { Catalog, GameState, HeroId, MonsterId } from './types';
 import { beginCombat, resolveCombatChoice, resolveDefenderChoice, resolveSauronDraw, resolvePreparation, resolveUrukChoice, resolveDeclareChoice } from './combat';
 import { spendActionForCombat } from './phases';
-import { resolveQuestRewardChoice } from './quests';
+import { resolveQuestRewardChoice, raiseQuestSauronChoice, resolveQuestSauronChoice } from './quests';
 import { resolveSurveyChoice } from './economy';
 import { clone, moveHero, advanceLeftmostMarker, resolveTrainingChoice, resolveHavenChoice, raiseHavenChoice } from './mechanics';
 import { retrieveGollumPlot } from './sauronmech';
@@ -91,6 +91,12 @@ export function resolveChoice(state: GameState, cat: Catalog, optionId: string):
     case 'quest-reward': {
       const s = clone(cleared);
       resolveQuestRewardChoice(s, cat, optionId);
+      raiseQuestSauronChoice(s, cat);
+      return s;
+    }
+    case 'quest-sauron': {
+      const s = clone(cleared);
+      resolveQuestSauronChoice(s, cat, optionId);
       return s;
     }
     case 'survey': {

@@ -20,10 +20,12 @@ import { addShadowPool, clamp, grantTraining, raiseAttribute, bestStatToRaise, c
 import { dealHeroDamage, heroDefeated, recoverHero, syncLife, handIntoLife } from './heroLife';
 import { log } from './log';
 import { heroIsHuman } from './control';
-import { addCardInfluence, removeInfluenceAt, subRegionInfluenceTotal, influenceAt, isHaven, isPerilous, monsterPlaceable, graphDistance } from './influence';
+import { placementTargets, addCardInfluence, removeInfluenceAt, subRegionInfluenceTotal, influenceAt, isHaven, isPerilous, monsterPlaceable, graphDistance } from './influence';
 import { adjacentLocations, reserveMinions } from './sauronPlay';
 import { drawMonsterToken, discardMonsterTokens } from './ai';
-import { drawPlots, drawShadow, maybeDrawPeril } from './sauronmech';
+import { drawPlots, drawShadow, maybeDrawPeril, applyPlotCard } from './sauronmech';
+import { plotPlacementOptions } from './plotReqs';
+import { peekCorruption, gainCorruptionPick } from './corruption';
 import { placeFavorToken } from './economy';
 import { nextInt, shuffle } from './rng';
 import {
@@ -298,17 +300,38 @@ export function planEncounter(
         return (d === 0) === keep ? [] : [{ op: 'plotBuryTop' }];
       }
       case 'plotFromDiscard': {
-        const disc = [...new Set(s.sauron.plotDiscard ?? [])];
-        if (disc.length <= 1) return null;
-        disc.sort((a, b) => plotValue(cat, b) - plotValue(cat, a));
-        const d = pickOne('Take which Plot from the discard pile?', disc.map((id) => cat.plots.find((p) => p.id === id)?.name ?? id));
-        return d === null ? 'pending' : [{ op: 'plotFromDiscardId', id: disc[d] }];
+        const plotsD = [...new Set(s.sauron.plotDiscard ?? [])].sort((a, b) => plotValue(cat, b) - plotValue(cat, a));
+        const shadowD = [...new Set(s.sauron.shadowDiscard ?? [])];
+        if (plotsD.length + shadowD.length <= 1) return null;
+        const labels = [...plotsD.map((id) => `Plot: ${cat.plots.find((p) => p.id === id)?.name ?? id}`),
+          ...shadowD.map((id) => `Shadow: ${cat.shadow[id]?.name ?? id}`)];
+        const d = pickOne('Take which Plot or Shadow card from the discard pile?', labels);
+        if (d === null) return 'pending';
+        return d < plotsD.length ? [{ op: 'plotFromDiscardId', id: plotsD[d] }] : [{ op: 'shadowFromDiscardId', id: shadowD[d - plotsD.length] }];
       }
       case 'plotTutor': {
+        if (atom.play !== undefined) return null;
         const have = atom.ids.filter((id) => s.sauron.plotDeck?.includes(id) || s.sauron.plotDiscard?.includes(id));
-        if (have.length <= 1) return null;
-        const d = pickOne('Search for which Plot?', have.map((id) => cat.plots.find((p) => p.id === id)?.name ?? id));
-        return d === null ? 'pending' : [{ op: 'plotTutor', ids: [have[d]] }];
+        if (!have.length) return null;
+        let id = have[0];
+        if (have.length > 1) {
+          const d = pickOne('Search for which Plot?', have.map((x) => cat.plots.find((p) => p.id === x)?.name ?? x));
+          if (d === null) return 'pending';
+          id = have[d];
+        }
+        const plot = cat.plots.find((p) => p.id === id);
+        const spots = plot && humanSauron && s.sauron.influence >= Number(plot.influenceCost || 0) ? plotPlacementOptions(s, cat, plot) : [];
+        if (!spots.length) return have.length > 1 ? [{ op: 'plotTutor', ids: [id], play: false }] : null;
+        const d2 = sauronPick('Place the Plot in your hand, or play it immediately?', ['Place it in your hand', 'Play it immediately']);
+        if (d2 === null) return 'pending';
+        if (d2 === 0) return [{ op: 'plotTutor', ids: [id], play: false }];
+        let at = spots[0];
+        if (spots.length > 1) {
+          const d3 = sauronPick('Place the marker on which location?', spots.map((l) => (l ? cat.locations[l]?.name ?? l : 'No location')));
+          if (d3 === null) return 'pending';
+          at = spots[d3];
+        }
+        return [{ op: 'plotTutor', ids: [id], play: true, at }];
       }
       case 'forceSauronDiscard': {
         const hand = s.sauron.plotHand ?? [];
@@ -369,15 +392,151 @@ export function planEncounter(
         const d = sauronPick('Remove which Character?', opts.map((o) => `${o.who} (${cat.locations[o.loc]?.name ?? o.loc})`));
         return d === null ? 'pending' : [{ ...atom, at: `${opts[d].loc}|${opts[d].who}` }];
       }
-      case 'placeInfluence': {
-        if (atom.where !== 'region' || atom.each || (atom.spread ?? 1) > 1 || !humanSauron) return null;
-        const region = heroRegion(s, cat, heroId);
-        const pool = Object.values(cat.locations)
-          .filter((l) => l.regionColor === region && !isHaven(cat, l.id) && !(atom.excludeHere && l.id === hero.location))
-          .map((l) => l.id);
+      case 'placeInfluenceInRegion': {
+        if (atom.at || !humanSauron) return null;
+        const pool = regionPlaceable(cat, atom.region);
         if (pool.length <= 1) return null;
-        const d = sauronPick('Place influence on which location?', pool.map((l) => cat.locations[l]?.name ?? l));
-        return d === null ? 'pending' : [{ op: 'placeInfluenceAt', location: pool[d], n: atom.n }];
+        const d = sauronPick(`Place influence on which location in ${atom.region}?`, pool.map((l) => cat.locations[l]?.name ?? l));
+        return d === null ? 'pending' : [{ ...atom, at: pool[d] }];
+      }
+      case 'placeCharacter': {
+        if (!/haven/i.test(String(atom.location ?? '')) || findLocation(cat, atom.location)) return null;
+        const havens = Object.values(cat.locations).filter((l) => isHaven(cat, l.id)).map((l) => l.id);
+        if (havens.length <= 1) return null;
+        const d = pickOne(`Place ${atom.who} in which Haven?`, havens.map((l) => cat.locations[l]?.name ?? l));
+        return d === null ? 'pending' : [{ ...atom, location: havens[d] }];
+      }
+      case 'moveCharacterFar': {
+        if (atom.to) return null;
+        const key = String(atom.who).trim().toLowerCase();
+        const from = Object.entries(s.map.charactersAt ?? {}).find(([, arr]) => arr.includes(key))?.[0];
+        if (!from) return null;
+        const cands = Object.keys(cat.locations)
+          .filter((l) => graphDistance(cat, from, l) >= atom.min)
+          .sort((a, b) => graphDistance(cat, hero.location, a) - graphDistance(cat, hero.location, b));
+        if (cands.length <= 1) return null;
+        const d = pickOne(`Move ${atom.who} to which location (${atom.min}+ spaces away)?`, cands.map((l) => cat.locations[l]?.name ?? l));
+        return d === null ? 'pending' : [{ ...atom, to: cands[d] }];
+      }
+      case 'removeTokensInRegion': {
+        if (atom.at) return null;
+        const locs = Object.values(cat.locations)
+          .filter((l) => l.regionColor === atom.region && ((s.map.monstersAt[l.id]?.length ?? 0) + influenceAt(s, l.id)) > 0)
+          .map((l) => l.id);
+        if (locs.length <= 1) return null;
+        const d = pickOne(`Remove up to ${atom.n} tokens from which location in ${atom.region}?`, locs.map((l) => `${cat.locations[l]?.name ?? l} (${s.map.monstersAt[l]?.length ?? 0} monster, ${influenceAt(s, l)} influence)`));
+        return d === null ? 'pending' : [{ ...atom, at: locs[d] }];
+      }
+      case 'damageMinion': {
+        if (atom.minion) return null;
+        const rgn = findRegion(cat, atom.region) ?? atom.region;
+        const ids = Object.entries(s.map.minionsAt ?? {}).filter(([l]) => cat.locations[l]?.regionId === rgn).flatMap(([, a]) => a);
+        if (ids.length <= 1) return null;
+        const d = pickOne('Deal damage to which minion?', ids.map((m) => cat.minions[m]?.name ?? m));
+        return d === null ? 'pending' : [{ ...atom, minion: ids[d] }];
+      }
+      case 'removeNear': {
+        if (atom.monsters === 'all') return null;
+        const center = findLocation(cat, atom.location);
+        if (!center) return null;
+        const scope = [center, ...adjacentLocations(cat, center)];
+        const simM: Record<string, number> = {};
+        const simI: Record<string, number> = {};
+        for (const l of scope) { simM[l] = s.map.monstersAt[l]?.length ?? 0; simI[l] = influenceAt(s, l); }
+        const outAtoms: Atom[] = [];
+        const take = (n: number, sim: Record<string, number>, what: string, make: (l: string) => Atom): boolean => {
+          for (let i = 0; i < n; i++) {
+            const c = scope.filter((l) => sim[l] > 0);
+            if (!c.length) break;
+            let loc = c[0];
+            if (c.length > 1) {
+              const d = pickOne(`Remove ${what} (${n - i} left) from which location?`, c.map((l) => cat.locations[l]?.name ?? l));
+              if (d === null) return false;
+              loc = c[d];
+            }
+            sim[loc]--;
+            outAtoms.push(make(loc));
+          }
+          return true;
+        };
+        if (!take(atom.monsters ?? 0, simM, 'a monster token', (l) => ({ op: 'discardMonsterTokenAt', location: l, n: 1 }))) return 'pending';
+        if (!take(atom.influence ?? 0, simI, 'an influence', (l) => ({ op: 'removeInfluenceLoc', location: l, n: 1 }))) return 'pending';
+        return outAtoms.length ? outAtoms : null;
+      }
+      case 'reviveRelocateMinion': {
+        if (atom.minion || !humanSauron) return null;
+        const dests = Object.entries(s.sauron.locationInfluence ?? {}).filter(([, n]) => (n ?? 0) > 0).map(([l]) => l);
+        const onBoard = new Set(Object.values(s.map.minionsAt ?? {}).flat());
+        const stage = gameStage(s);
+        const mins = Object.values(cat.minions).filter((m) => (m.stage ?? 1) <= stage
+          && (!onBoard.has(m.id) || (s.map.minionHealth?.[m.id] ?? m.health) < m.health));
+        if (!dests.length || !mins.length) return null;
+        const dm = mins.length > 1 ? sauronPick('Heal and relocate which minion?', mins.map((m) => m.name)) : 0;
+        if (dm === null) return 'pending';
+        const dd = dests.length > 1 ? sauronPick('Place it on which location containing influence?', dests.map((l) => cat.locations[l]?.name ?? l)) : 0;
+        if (dd === null) return 'pending';
+        return [{ ...atom, minion: mins[dm].id, to: dests[dd] }];
+      }
+      case 'redistributeCorruption': {
+        if (atom.donor || !humanSauron) return null;
+        const donors = s.heroes.filter((o) => o.id !== hero.id && o.status === 'active' && (o.corruptionCards?.length ?? 0) > 0);
+        if (donors.length <= 1) return null;
+        const d = sauronPick('Take a Corruption card from which hero?', donors.map((o) => cat.heroes[o.id]?.name ?? o.id));
+        return d === null ? 'pending' : [{ ...atom, donor: donors[d].id }];
+      }
+      case 'forceMinion': {
+        if (atom.minion || !humanSauron || (s.map.minionsAt?.[hero.location] ?? []).length > 0) return null;
+        const defeated = new Set(s.map.minionDefeated ?? []);
+        const pool = reserveMinions(s, cat).filter((id) => !defeated.has(id) && !cat.minions[id].finale && !(s.map.minionReturnPending ?? []).includes(id));
+        if (pool.length <= 1) return null;
+        const d = sauronPick('Which minion must the hero fight?', pool.map((m) => cat.minions[m]?.name ?? m));
+        return d === null ? 'pending' : [{ ...atom, minion: pool[d] }];
+      }
+      case 'commandMinionToHero': {
+        if (atom.minion || !humanSauron) return null;
+        const all = Object.entries(s.map.minionsAt ?? {}).flatMap(([loc, ids]) => ids.map((id) => ({ id, loc })))
+          .sort((a, b) => graphDistance(cat, a.loc, hero.location) - graphDistance(cat, b.loc, hero.location));
+        if (all.length <= 1) return null;
+        const d = sauronPick('Command which minion to the hero?', all.map((m) => `${cat.minions[m.id]?.name ?? m.id} (${cat.locations[m.loc]?.name ?? m.loc})`));
+        return d === null ? 'pending' : [{ ...atom, minion: all[d].id }];
+      }
+      case 'gainCorruptionPick': {
+        if (atom.pick !== undefined || !humanSauron) return null;
+        const two = peekCorruption(s, 2);
+        if (two.length < 2) return null;
+        const d = sauronPick('Choose the Corruption card the hero receives (the other is discarded):', two.map((id) => cat.corruption[id]?.name ?? id));
+        return d === null ? 'pending' : [{ ...atom, pick: d }];
+      }
+      case 'addInfluence': {
+        if (atom.per !== 'corruptionOnHero' || !humanSauron || hero.corruption <= 0) return null;
+        const targets = placementTargets(s, cat);
+        const labels = ['Shadow Pool', ...targets.map((l) => `Extension: ${cat.locations[l]?.name ?? l}`)];
+        const outAtoms: Atom[] = [];
+        for (let i = 0; i < hero.corruption * atom.n; i++) {
+          const d = sauronPick(`Place influence (${hero.corruption * atom.n - i} left) in the Shadow Pool or in extension of a Shadow Stronghold:`, labels);
+          if (d === null) return 'pending';
+          outAtoms.push(d === 0 ? { op: 'addInfluence', n: 1 } : { op: 'placeInfluenceAt', location: targets[d - 1], n: 1 });
+        }
+        return outAtoms;
+      }
+      case 'placeInfluence': {
+        if (!['region', 'mordor', 'shire'].includes(atom.where) || atom.each || !humanSauron) return null;
+        const rgnId = atom.where === 'mordor' ? findRegion(cat, 'mordor') : atom.where === 'shire' ? findRegion(cat, 'shire') : null;
+        const color = heroRegion(s, cat, heroId);
+        const pool = Object.values(cat.locations)
+          .filter((l) => (rgnId ? l.regionId === rgnId : l.regionColor === color) && !isHaven(cat, l.id) && !(atom.excludeHere && l.id === hero.location))
+          .map((l) => l.id);
+        const count = Math.min(atom.spread ?? 1, pool.length);
+        if (pool.length <= 1 || count < 1) return null;
+        const left = [...pool];
+        const outAtoms: Atom[] = [];
+        for (let i = 0; i < count; i++) {
+          const d = sauronPick(`Place influence on which location${count > 1 ? ` (${count - i} left)` : ''}?`, left.map((l) => cat.locations[l]?.name ?? l));
+          if (d === null) return 'pending';
+          outAtoms.push({ op: 'placeInfluenceAt', location: left[d], n: atom.n });
+          left.splice(d, 1);
+        }
+        return outAtoms;
       }
       default: return null;
     }
@@ -517,6 +676,12 @@ function relocateHero(s: GameState, heroId: HeroId, to: string): void {
 }
 
 /** Resolve a location name (as printed on a card) to a location id, or null. */
+/** Non-Haven locations of a region colour, Shadow Strongholds first (the automa's preference). */
+function regionPlaceable(cat: Catalog, color: string): string[] {
+  const locs = Object.values(cat.locations).filter((l) => l.regionColor === color && !isHaven(cat, l.id));
+  return [...locs.filter((l) => l.kind === 'stronghold'), ...locs.filter((l) => l.kind !== 'stronghold')].map((l) => l.id);
+}
+
 function findLocation(cat: Catalog, name: string): string | null {
   const want = name.trim().toLowerCase();
   for (const [id, loc] of Object.entries(cat.locations)) {
@@ -809,7 +974,7 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
       let mid: string | undefined = here[0];
       if (!mid) {
         const defeated = new Set(s.map.minionDefeated ?? []);
-        mid = reserveMinions(s, cat).find((id) => !defeated.has(id) && !cat.minions[id].finale && !(s.map.minionReturnPending ?? []).includes(id));
+        mid = reserveMinions(s, cat).find((id) => (!atom.minion || id === atom.minion) && !defeated.has(id) && !cat.minions[id].finale && !(s.map.minionReturnPending ?? []).includes(id));
         if (mid) (s.map.minionsAt ||= {})[hero.location] = [...here, mid];
       }
       if (!mid) return 'no minion available';
@@ -820,7 +985,7 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
       const all = Object.entries(s.map.minionsAt ?? {}).flatMap(([loc, ids]) => ids.map((id) => ({ id, loc })));
       if (!all.length) return 'no minion on the board to command';
       all.sort((a, b) => graphDistance(cat, a.loc, hero.location) - graphDistance(cat, b.loc, hero.location));
-      const pick = all[0];
+      const pick = all.find((m) => m.id === atom.minion) ?? all[0];
       if (pick.loc === hero.location) { hero.forcedFoe = pick.id; return `${cat.minions[pick.id].name} is already here and attacks`; }
       const steps = (cat.minions[pick.id]?.effectKey === 'minion-double-move' || cat.minions[pick.id]?.effectKey === 'minion-return-morgul') ? 2 : 1;
       let loc = pick.loc;
@@ -970,7 +1135,7 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
       // Eye concentrates harm by moving one held Corruption card from another
       // active hero onto this one. The card's actual +1 comes from the seq's
       // second step (gainCorruption). No donor in a solo game -> no-op.
-      const donor = s.heroes.find((o) => o.id !== hero.id && o.status === 'active' && (o.corruptionCards?.length ?? 0) > 0);
+      const donor = s.heroes.find((o) => o.id !== hero.id && o.status === 'active' && (o.corruptionCards?.length ?? 0) > 0 && (!atom.donor || o.id === atom.donor));
       if (!donor) return 'no corruption to redistribute';
       const id = donor.corruptionCards.shift()!;
       donor.corruption = Math.max(0, (donor.corruption ?? 0) - 1);
@@ -1108,12 +1273,13 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
       const rgn = findRegion(cat, atom.region) ?? atom.region;
       for (const [loc, arr] of Object.entries(s.map.minionsAt ?? {})) {
         if (cat.locations[loc]?.regionId !== rgn || !arr.length) continue;
-        const mid = arr[0];
+        if (atom.minion && !arr.includes(atom.minion)) continue;
+        const mid = atom.minion ?? arr[0];
         const max = cat.minions[mid]?.health ?? 1;
         const cur = (s.map.minionHealth ||= {})[mid] ?? max;
         const nh = cur - atom.n;
         if (nh <= 0) {
-          arr.shift();
+          arr.splice(arr.indexOf(mid), 1);
           if (!arr.length) delete s.map.minionsAt![loc];
           delete s.map.minionHealth[mid];
           return `destroyed minion ${cat.minions[mid]?.name ?? mid}`;
@@ -1140,9 +1306,9 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
       // optimally: bring back the strongest available minion onto its most
       // influenced location. No legal target (no influenced location or no
       // activated minion) → the card fizzles.
-      const dest = Object.entries(s.sauron.locationInfluence ?? {})
+      const dest = (atom.to ?? Object.entries(s.sauron.locationInfluence ?? {})
         .filter(([, n]) => (n ?? 0) > 0)
-        .sort((a, b) => b[1] - a[1])[0]?.[0] as LocationId | undefined;
+        .sort((a, b) => b[1] - a[1])[0]?.[0]) as LocationId | undefined;
       if (!dest) return '';
       const onBoard = new Map<string, LocationId>();
       for (const [loc, ids] of Object.entries(s.map.minionsAt ?? {}))
@@ -1153,7 +1319,7 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
       const isRevivable = (m: { id: string; health: number }) =>
         !onBoard.has(m.id) || (s.map.minionHealth?.[m.id] ?? m.health) < m.health;
       const useful = activated.filter(isRevivable);
-      const pick = (useful.length ? useful : activated).sort((a, b) => {
+      const pick = activated.find((m) => m.id === atom.minion) ?? (useful.length ? useful : activated).sort((a, b) => {
         const offA = onBoard.has(a.id) ? 0 : 1, offB = onBoard.has(b.id) ? 0 : 1;
         if (offA !== offB) return offB - offA; // prefer a defeated (off-board) minion
         return b.health - a.health;            // then the toughest
@@ -1171,6 +1337,50 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
         s.map.minionReturnPending = s.map.minionReturnPending.filter((id) => id !== pick.id);
       return `${pick.name} healed and redeployed to ${cat.locations[dest]?.name ?? dest}`;
     }
+    case 'lifeToRest': {
+      let n = 0;
+      for (; n < atom.n && hero.deck.length; n++) hero.discard.push(hero.deck.shift()!);
+      syncLife(hero);
+      if (heroDefeated(hero)) defeatHero(s, cat, hero);
+      return `${n} card(s) moved from the life pool to the rest pool`;
+    }
+    case 'placeInfluenceInRegion': {
+      const loc = atom.at ?? regionPlaceable(cat, atom.region)[0];
+      if (!loc) return '';
+      const placed = addCardInfluence(s, cat, loc, atom.n);
+      return placed > 0 ? `+${placed} influence on ${cat.locations[loc]?.name ?? loc}` : '';
+    }
+    case 'moveCharacterFar': {
+      const key = String(atom.who).trim().toLowerCase();
+      const from = Object.entries(s.map.charactersAt ?? {}).find(([, arr]) => arr.includes(key))?.[0];
+      if (!from) return `${atom.who} not in play`;
+      const to = atom.to ?? Object.keys(cat.locations)
+        .filter((l) => graphDistance(cat, from, l) >= atom.min)
+        .sort((a, b) => graphDistance(cat, hero.location, a) - graphDistance(cat, hero.location, b))[0];
+      if (!to) return '';
+      placeCharacterUnique(s, String(atom.who), to);
+      return `${atom.who} moves to ${cat.locations[to]?.name ?? to}`;
+    }
+    case 'removeTokensInRegion': {
+      const tokens = (l: string) => (s.map.monstersAt[l]?.length ?? 0) + influenceAt(s, l);
+      const loc = atom.at ?? Object.values(cat.locations).filter((l) => l.regionColor === atom.region)
+        .sort((a, b) => tokens(b.id) - tokens(a.id))[0]?.id;
+      if (!loc) return '';
+      let left = atom.n;
+      const mons = s.map.monstersAt[loc] ?? [];
+      while (left > 0 && mons.length) { discardMonsterTokens(s, cat, loc, mons.splice(0, 1)); left--; }
+      if (left > 0) left -= removeInfluenceAt(s, loc, left);
+      return `removed ${atom.n - left} token(s) from ${cat.locations[loc]?.name ?? loc}`;
+    }
+    case 'removeInfluenceLoc': return `-${removeInfluenceAt(s, atom.location, atom.n)} influence at ${cat.locations[atom.location]?.name ?? atom.location}`;
+    case 'shadowFromDiscardId': {
+      const i = s.sauron.shadowDiscard.indexOf(atom.id);
+      if (i < 0) return '';
+      s.sauron.shadowDiscard.splice(i, 1);
+      s.sauron.shadowHand.push(atom.id);
+      return `retrieved ${cat.shadow[atom.id]?.name ?? atom.id} from the Shadow discard`;
+    }
+    case 'gainCorruptionPick': return gainCorruptionPick(s, cat, hero.id, atom.pick);
     case 'plotBuryTop': {
       const deck = s.sauron.plotDeck ?? [];
       if (deck.length < 2) return '';
@@ -1218,7 +1428,14 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
     case 'plotFromDiscard': {
       // "Choose a Plot card in the discard pile and place it in your hand."
       const disc = s.sauron.plotDiscard ?? [];
-      if (!disc.length) return '';
+      if (!disc.length) {
+        const sh = s.sauron.shadowDiscard ?? [];
+        if (!sh.length) return '';
+        const top = [...sh].sort((a, b) => Number(cat.shadow[b]?.poolRequirement ?? 0) - Number(cat.shadow[a]?.poolRequirement ?? 0))[0];
+        sh.splice(sh.indexOf(top), 1);
+        s.sauron.shadowHand.push(top);
+        return `retrieved ${cat.shadow[top]?.name ?? top} from the Shadow discard`;
+      }
       let bestI = 0;
       for (let i = 1; i < disc.length; i++) if (plotValue(cat, disc[i]) > plotValue(cat, disc[bestI])) bestI = i;
       const [id] = disc.splice(bestI, 1);
@@ -1234,6 +1451,12 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
           if (zone && i >= 0) {
             zone.splice(i, 1);
             (s.sauron.plotHand ||= []).push(want);
+            const plot = cat.plots.find((p) => p.id === want);
+            if (atom.play && plot) {
+              s.sauron.plotHand = s.sauron.plotHand.filter((x) => x !== want);
+              applyPlotCard(s, cat, plot, Number(plot.influenceCost || 0), undefined, atom.at as LocationId | undefined);
+              return `played ${plot.name} immediately`;
+            }
             return `tutored ${cat.plots.find((p) => p.id === want)?.name ?? want} into hand`;
           }
         }
