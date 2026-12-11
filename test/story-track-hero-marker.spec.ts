@@ -22,3 +22,18 @@ describe('story track hero marker stays in sync with the engine hero clock', () 
     expect((s.story as any).heroMarker).toBeUndefined();
   });
 });
+
+
+describe('story track: Grievous Loss slows only the NEXT Story step', () => {
+  it('slowNextStory lowers the next step\'s green advance by n, then resets', () => {
+    let s = freshGame();
+    s.phase = 'SauronRefresh';
+    s.activeSide = 'Sauron';
+    s.story.turn = 2;
+    s.story.greenSlowNext = 1;
+    const before = s.story.sauronProgress;
+    s = advance(s, cat);
+    expect(s.story.sauronProgress).toBe(before + 1);
+    expect(s.story.greenSlowNext).toBeUndefined();
+  });
+});
