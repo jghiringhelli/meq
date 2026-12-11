@@ -22,7 +22,6 @@ Found in the pre-beta fidelity audit and not fixed yet. Reports and PRs welcome.
 - Secret mission progress is shown (fulfilled right now / not yet). Finale champion is chosen by a human hero team; disabled action buttons explain why on hover.
 - Local play has one human side; "hot-seat" (two humans) is done online, so there is no "pass device" screen. `docs/ui.md` may be outdated.
 - No "step by step / summary" toggle for AI-hero turns when a human plays Sauron: it would change the AI driver loop, not just the UI. Sauron always steps one action at a time.
-- A choice owed by an AI hero during Sauron's turn is still made with `combatOption` (the engine's `aiChoice`, which also handles Survey, is not exported).
 - The host gets no toast when a remote client's action is rejected (the rejection happens in the net layer), and the client gets no feedback either.
 
 ## Pre-launch audit (remaining items)
@@ -33,9 +32,7 @@ Most items from the pre-launch audit are fixed (token discard and refill, event 
 
 ## Network
 - Peer identity is a client-chosen persistent id (no session token): treat online games as friends-only. A client cannot take another player's open seat, release it, or send malformed actions, but a determined peer who knows another player's id could impersonate them.
-- The bug-report export (`exportProblemReport` in `src/play/persistence.ts`) still contains the host's full (unredacted) state; it needs the viewer's roles, so it is left to the UI work.
-- `recordCompletedGame` (`src/play/persistence.ts`) can record the same finished game twice (no dedupe by seed); left to the UI work.
 - Per-hero human routing: engine pauses (`treeActorIsHuman`, Rest ties, combat declarations) still use the game-wide `humanSide`, so a mixed human/AI hero team is not distinguished; needs the UI to publish per-hero control into the state.
-- A Sauron disconnect keeps his seat for the 3-minute grace period (decisions wait); the AI takeover of pending Sauron decisions after it expires lives in `App.tsx` and is not handled. A kicked player's seat is also held for that grace period (the kick itself now sticks for the session).
 - A location's reveal is dropped when a token the hero never saw arrives, so tokens already seen there go face-down again.
 - The full redacted state, including the log, is resent on every change.
+- A Sauron disconnect keeps his seat (and his open decisions) on hold for the 3-minute grace period; afterwards the AI answers any open Sauron decision. A kicked player's seat is also held for that grace period.
