@@ -1258,6 +1258,7 @@ describe('meta: op coverage', () => {
     'combatReward', 'redeemGrace', 'removeCharacter', 'damageMinion', 'bankFavor',
     'discardCardId', 'forceMinion', 'commandMinionToHero',
     'foeHammer', 'moveMinionTo', 'placeInfluenceAdjacent', 'removeInfluenceAdjacent', 'removeNear', 'slowNextStory',
+    'gainCorruptionPick', 'lifeToRest', 'moveCharacterFar', 'placeInfluenceInRegion', 'removeTokensInRegion',
   ]);
 
   it('every op used in the catalog has a focused behavioural test', () => {

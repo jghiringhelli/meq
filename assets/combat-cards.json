@@ -704,7 +704,7 @@
       "terrain": "",
       "ability": "Reduce your opponent's printed defense to 0.",
       "effectKey": "reduce_opp_def_0",
-      "copies": 1
+      "copies": 2
     },
     {
       "id": "cmb-monster-behemoth-aimed-shot",
@@ -718,7 +718,7 @@
       "terrain": "",
       "ability": "Gain +3 attack if your opponent's card matches the type he played last round.",
       "effectKey": "atk_bonus_if_opp_repeat_3",
-      "copies": 1
+      "copies": 2
     },
     {
       "id": "cmb-monster-behemoth-earthquake",
@@ -746,7 +746,7 @@
       "terrain": "",
       "ability": "This card cannot be canceled, and its defense cannot be reduced below 2.",
       "effectKey": "uncancelable_def_floor_2",
-      "copies": 1
+      "copies": 3
     },
     {
       "id": "cmb-monster-behemoth-smash",
@@ -760,7 +760,7 @@
       "terrain": "",
       "ability": "Reduce your opponent's printed defense to 0.",
       "effectKey": "reduce_opp_def_0",
-      "copies": 1
+      "copies": 4
     },
     {
       "id": "cmb-monster-behemoth-sweep",
@@ -774,7 +774,7 @@
       "terrain": "",
       "ability": "This card cannot be canceled.",
       "effectKey": "uncancelable",
-      "copies": 1
+      "copies": 2
     },
     {
       "id": "cmb-monster-behemoth-rush",
@@ -788,7 +788,7 @@
       "terrain": "",
       "ability": "Next round, if your opponent plays a Ranged card, it is canceled.",
       "effectKey": "next_cancel_opp_ranged",
-      "copies": 1
+      "copies": 2
     },
     {
       "id": "cmb-monster-behemoth-overpower",
@@ -802,7 +802,7 @@
       "terrain": "",
       "ability": "Next round, gain +2 attack if you play a Melee card.",
       "effectKey": "next_atk_if_melee_2",
-      "copies": 1
+      "copies": 3
     },
     {
       "id": "cmb-monster-behemoth-crush",
@@ -816,7 +816,7 @@
       "terrain": "",
       "ability": "Gain +3 attack if your opponent plays a Melee card.",
       "effectKey": "atk_bonus_vs_melee_3",
-      "copies": 1
+      "copies": 2
     },
     {
       "id": "cmb-monster-behemoth-reckless",
@@ -830,7 +830,7 @@
       "terrain": "",
       "ability": "If you are dealt at least 1 damage this round, take 2 additional damage.",
       "effectKey": "self_extra_dmg_if_hit_2",
-      "copies": 1
+      "copies": 3
     },
     {
       "id": "cmb-monster-behemoth-enraged",
@@ -858,7 +858,7 @@
       "terrain": "",
       "ability": "Next round, gain +2 attack and +2 defense.",
       "effectKey": "next_atk_def_2",
-      "copies": 1
+      "copies": 3
     },
     {
       "id": "cmb-monster-ravager-poison-arrow",
@@ -872,7 +872,7 @@
       "terrain": "",
       "ability": "If you deal at least 1 damage this round, deal 2 additional damage.",
       "effectKey": "bonus_dmg_if_dealt_2",
-      "copies": 1
+      "copies": 2
     },
     {
       "id": "cmb-monster-ravager-aimed-shot",
@@ -886,7 +886,7 @@
       "terrain": "",
       "ability": "Gain +3 attack if your opponent's card matches the type he played last round.",
       "effectKey": "atk_bonus_if_opp_repeat_3",
-      "copies": 1
+      "copies": 2
     },
     {
       "id": "cmb-monster-ravager-strategize",
@@ -914,7 +914,7 @@
       "terrain": "",
       "ability": "Next round, if your opponent plays a Melee card, it is canceled.",
       "effectKey": "next_cancel_opp_melee",
-      "copies": 1
+      "copies": 2
     },
     {
       "id": "cmb-monster-ravager-parry",
@@ -928,7 +928,7 @@
       "terrain": "",
       "ability": "Gain +2 defense if your opponent plays a Melee card.",
       "effectKey": "def_bonus_vs_melee_2",
-      "copies": 1
+      "copies": 2
     },
     {
       "id": "cmb-monster-ravager-hack",
@@ -942,7 +942,7 @@
       "terrain": "",
       "ability": "Gain +1 attack if your opponent plays a Melee card.",
       "effectKey": "atk_bonus_vs_melee_1",
-      "copies": 1
+      "copies": 3
     },
     {
       "id": "cmb-monster-ravager-charge",
@@ -956,7 +956,7 @@
       "terrain": "",
       "ability": "Cancel your opponent's Ranged card.",
       "effectKey": "cancel_opp_ranged",
-      "copies": 1
+      "copies": 3
     },
     {
       "id": "cmb-monster-ravager-eviscerate",
@@ -970,7 +970,7 @@
       "terrain": "",
       "ability": "If you deal at least 1 damage this round, deal 2 additional damage.",
       "effectKey": "bonus_dmg_if_dealt_2",
-      "copies": 1
+      "copies": 3
     },
     {
       "id": "cmb-monster-ravager-anticipate",
@@ -984,7 +984,7 @@
       "terrain": "",
       "ability": "Next round, your opponent must play his Combat card first, and must place it faceup.",
       "effectKey": "next_opp_reveal_first",
-      "copies": 1
+      "copies": 2
     },
     {
       "id": "cmb-monster-ravager-attack-of-opportunity",
@@ -998,7 +998,7 @@
       "terrain": "",
       "ability": "Gain +5 attack if your opponent's printed defense is 0.",
       "effectKey": "atk_bonus_if_opp_def0_5",
-      "copies": 1
+      "copies": 2
     },
     {
       "id": "cmb-monster-zealot-quick-shot",
@@ -1012,7 +1012,7 @@
       "terrain": "",
       "ability": "This card cannot be canceled.",
       "effectKey": "uncancelable",
-      "copies": 1
+      "copies": 3
     },
     {
       "id": "cmb-monster-zealot-ranged-strike",
@@ -1026,7 +1026,7 @@
       "terrain": "",
       "ability": "Gain +2 attack if your opponent plays a Ranged card.",
       "effectKey": "atk_bonus_vs_ranged_2",
-      "copies": 1
+      "copies": 4
     },
     {
       "id": "cmb-monster-zealot-strategize",
@@ -1068,7 +1068,7 @@
       "terrain": "",
       "ability": "Next round, if your opponent plays a Melee card, it is canceled.",
       "effectKey": "next_cancel_opp_melee",
-      "copies": 1
+      "copies": 3
     },
     {
       "id": "cmb-monster-zealot-poison-arrow",
@@ -1082,7 +1082,7 @@
       "terrain": "",
       "ability": "If you deal at least 1 damage this round, deal 2 additional damage.",
       "effectKey": "bonus_dmg_if_dealt_2",
-      "copies": 1
+      "copies": 3
     },
     {
       "id": "cmb-monster-zealot-parry",
@@ -1096,7 +1096,7 @@
       "terrain": "",
       "ability": "Gain +2 defense if your opponent plays a Melee card.",
       "effectKey": "def_bonus_vs_melee_2",
-      "copies": 1
+      "copies": 2
     },
     {
       "id": "cmb-monster-zealot-hack",
@@ -1110,7 +1110,7 @@
       "terrain": "",
       "ability": "Gain +1 attack if your opponent plays a Melee card.",
       "effectKey": "atk_bonus_vs_melee_1",
-      "copies": 1
+      "copies": 3
     },
     {
       "id": "cmb-monster-zealot-charge",
@@ -1124,7 +1124,7 @@
       "terrain": "",
       "ability": "Cancel your opponent's Ranged card.",
       "effectKey": "cancel_opp_ranged",
-      "copies": 1
+      "copies": 2
     },
     {
       "id": "cmb-monster-zealot-smash",
@@ -1138,7 +1138,7 @@
       "terrain": "",
       "ability": "Reduce your opponent's printed defense to 0.",
       "effectKey": "reduce_opp_def_0",
-      "copies": 1
+      "copies": 2
     },
     {
       "id": "cmb-monster-zealot-reckless",

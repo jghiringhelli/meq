@@ -12,6 +12,7 @@ import { restHero } from './heroLife';
 import { grantFavor } from './corruption';
 import { nextInt } from './rng';
 import { stepResolveTree } from './encounter';
+import { requestChoice } from './choices';
 
 type Attr = 'fortitude' | 'strength' | 'agility' | 'wisdom';
 const ATTRS: Attr[] = ['fortitude', 'strength', 'agility', 'wisdom'];
@@ -229,7 +230,11 @@ export function applyQuestReward(s: GameState, cat: Catalog, hero: HeroState, qu
   const choose = /discard\s+(\d+)\s+plot card.*?or\s+(\d+)\s+influence/i.exec(text);
   if (choose) {
     const hand = s.sauron.plotHand ?? [];
-    if (hand.length) {
+    if (s.humanSide === 'Sauron' && !s.sauronReactsAuto) {
+      // A human Sauron makes the printed choice himself.
+      s.pendingQuestSauron = { influence: parseInt(choose[2], 10) };
+      raiseQuestSauronChoice(s, cat);
+    } else if (hand.length) {
       const weakest = [...hand].sort((a, b) =>
         ((cat.plots.find((p) => p.id === a)?.advance ?? 1) - (cat.plots.find((p) => p.id === b)?.advance ?? 1)))[0];
       s.sauron.plotHand = hand.filter((id) => id !== weakest);
@@ -240,6 +245,40 @@ export function applyQuestReward(s: GameState, cat: Catalog, hero: HeroState, qu
       s.sauron.influence -= n;
       log(s, 'hero-quest', hero.id, `reward: Sauron lost ${n} influence (no plot in hand)`);
     }
+  }
+}
+
+/** Ask a human Sauron: discard 1 Plot card from his hand, or lose N influence.
+ *  Deferred while another choice (the hero's favor/level pick) is open. */
+export function raiseQuestSauronChoice(s: GameState, cat: Catalog): void {
+  const p = s.pendingQuestSauron;
+  if (!p || s.pendingChoice) return;
+  const hand = s.sauron.plotHand ?? [];
+  requestChoice(s, {
+    id: 'quest-sauron-choice', seat: 'sauron', kind: 'quest-sauron',
+    prompt: 'Hill of Sorcery — discard 1 Plot card from your hand, or lose influence from the Shadow Pool:',
+    options: [
+      ...hand.map((id, i) => ({ id: `plot:${i}`, label: `Discard ${cat.plots.find((x) => x.id === id)?.name ?? id}` })),
+      { id: 'influence', label: `Remove ${p.influence} influence from the Shadow Pool` },
+    ],
+  });
+}
+
+/** Apply Sauron's Hill of Sorcery choice. */
+export function resolveQuestSauronChoice(s: GameState, cat: Catalog, optionId: string): void {
+  const p = s.pendingQuestSauron;
+  if (!p) return;
+  s.pendingQuestSauron = null;
+  const hand = s.sauron.plotHand ?? [];
+  const i = optionId.startsWith('plot:') ? parseInt(optionId.slice(5), 10) : -1;
+  if (i >= 0 && i < hand.length) {
+    const [gone] = hand.splice(i, 1);
+    (s.sauron.plotDiscard ??= []).push(gone);
+    log(s, 'hero-quest', 'Sauron', `Sauron discards ${cat.plots.find((x) => x.id === gone)?.name ?? gone} from his hand`);
+  } else {
+    const n = Math.min(p.influence, s.sauron.influence);
+    s.sauron.influence -= n;
+    log(s, 'hero-quest', 'Sauron', `Sauron removes ${n} influence from the Shadow Pool`);
   }
 }
 

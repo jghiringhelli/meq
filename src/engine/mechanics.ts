@@ -201,7 +201,14 @@ export function moveHero(s: GameState, heroId: HeroId, to: LocationId): void {
  *  p.32): with a GameState he sends the hero to the tied Haven most surrounded
  *  by his influence; otherwise the first reached is used. */
 export function nearestHaven(cat: Catalog, from: LocationId, s?: GameState): LocationId | null {
-  if (cat.locations[from]?.kind === 'haven') return from;
+  const tied = nearestHavens(cat, from);
+  if (!tied.length) return null;
+  return tied.length === 1 ? tied[0] : sauronPicksHaven(cat, tied, s);
+}
+
+/** Every Haven at the minimum path distance from `from` (just `from` when it is a Haven). */
+export function nearestHavens(cat: Catalog, from: LocationId): LocationId[] {
+  if (cat.locations[from]?.kind === 'haven') return [from];
   const seen = new Set<LocationId>([from]);
   let frontier: LocationId[] = [from];
   while (frontier.length) {
@@ -217,10 +224,32 @@ export function nearestHaven(cat: Catalog, from: LocationId, s?: GameState): Loc
         }
       }
     }
-    if (found.length) return sauronPicksHaven(cat, found, s);
+    if (found.length) return found;
     frontier = next;
   }
-  return null;
+  return [];
+}
+
+/** After a defeat with tied nearest Havens and a HUMAN Sauron, he picks the Haven
+ *  (pendingChoice seat 'sauron'); the hero waits where he fell until then. */
+export function raiseHavenChoice(s: GameState, cat: Catalog): void {
+  const p = s.pendingHaven;
+  if (!p || s.pendingChoice) return;
+  requestChoice(s, {
+    id: `haven-tie-${p.heroId}`, seat: 'sauron', kind: 'haven-tie',
+    prompt: `${cat.heroes[p.heroId]?.name ?? p.heroId} was defeated — several Havens are equally close. Which Haven does he go to?`,
+    options: p.havens.map((h) => ({ id: h, label: cat.locations[h]?.name ?? h })),
+  });
+}
+
+/** Apply Sauron's chosen Haven. */
+export function resolveHavenChoice(s: GameState, cat: Catalog, havenId: string): void {
+  const p = s.pendingHaven;
+  if (!p) return;
+  const haven = p.havens.includes(havenId) ? havenId : p.havens[0];
+  s.pendingHaven = null;
+  moveHero(s, p.heroId, haven);
+  log(s, 'hero-defeated', p.heroId, `Sauron sends ${cat.heroes[p.heroId]?.name ?? p.heroId} to ${cat.locations[haven]?.name ?? haven}`);
 }
 
 /** Among equidistant Havens, Sauron picks the one ringed by the most influence
@@ -303,8 +332,16 @@ export function defeatHero(s: GameState, cat: Catalog, hero: HeroState): void {
   }
   if (hero.favor > 0) hero.favor -= 1;
   else if (hero.items.length) hero.items.pop();
-  const haven = nearestHaven(cat, hero.location, s);
-  if (haven) moveHero(s, hero.id, haven);
+  const tiedHavens = nearestHavens(cat, hero.location);
+  const humanSauron = s.humanSide === 'Sauron' && !s.sauronReactsAuto;
+  let haven: LocationId | null = null;
+  if (humanSauron && tiedHavens.length > 1) {
+    s.pendingHaven = { heroId: hero.id, havens: tiedHavens };
+    raiseHavenChoice(s, cat);
+  } else {
+    haven = nearestHaven(cat, hero.location, s);
+    if (haven) moveHero(s, hero.id, haven);
+  }
   recoverHero(s, hero);
   hero.status = 'active';
   hero.actionsRemaining = 0;

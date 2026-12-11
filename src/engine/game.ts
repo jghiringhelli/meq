@@ -2,9 +2,9 @@
 import type { Catalog, GameState, HeroId, MonsterId } from './types';
 import { beginCombat, resolveCombatChoice, resolveDefenderChoice, resolveSauronDraw, resolvePreparation, resolveUrukChoice, resolveDeclareChoice } from './combat';
 import { spendActionForCombat } from './phases';
-import { resolveQuestRewardChoice } from './quests';
+import { resolveQuestRewardChoice, raiseQuestSauronChoice, resolveQuestSauronChoice } from './quests';
 import { resolveSurveyChoice } from './economy';
-import { clone, moveHero, advanceLeftmostMarker, resolveTrainingChoice } from './mechanics';
+import { clone, moveHero, advanceLeftmostMarker, resolveTrainingChoice, resolveHavenChoice, raiseHavenChoice } from './mechanics';
 import { retrieveGollumPlot } from './sauronmech';
 import { log } from './log';
 
@@ -61,6 +61,12 @@ export function resolveChoice(state: GameState, cat: Catalog, optionId: string):
       let moved = advanceLeftmostMarker(s, optionId as never);
       for (let i = 1; i < steps; i++) moved = advanceLeftmostMarker(s) ?? moved;
       log(s, 'hero-rest', heroId, `Sauron's ${moved ?? 'leftmost'} marker advances (chosen)`);
+      raiseHavenChoice(s, cat);
+      return s;
+    }
+    case 'haven-tie': {
+      const s = clone(cleared);
+      resolveHavenChoice(s, cat, optionId);
       return s;
     }
     case 'escape-move': {
@@ -85,6 +91,12 @@ export function resolveChoice(state: GameState, cat: Catalog, optionId: string):
     case 'quest-reward': {
       const s = clone(cleared);
       resolveQuestRewardChoice(s, cat, optionId);
+      raiseQuestSauronChoice(s, cat);
+      return s;
+    }
+    case 'quest-sauron': {
+      const s = clone(cleared);
+      resolveQuestSauronChoice(s, cat, optionId);
       return s;
     }
     case 'survey': {

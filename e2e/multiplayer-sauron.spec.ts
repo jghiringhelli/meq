@@ -166,6 +166,8 @@ test('a remote client can claim and play Sauron over the network', async ({ brow
     // (End turn is disabled until all actions are spent), then end.
     const endBtn = client.getByRole('button', { name: 'End Sauron turn' });
     for (let i = 0; i < 8 && await endBtn.isDisabled(); i++) {
+      // A hero event drawn this turn may leave a prompt for the (human) host hero.
+      if ((await readMini(host))?.pend.includes('tree(hero')) await heroStep(host);
       await client.getByRole('button', { name: /Draw cards/ }).click();
       const keep = client.getByRole('button', { name: 'Keep this Plot' }).first();
       await keep.waitFor({ timeout: 5_000 }).then(() => keep.click()).catch(() => {});
