@@ -68,6 +68,11 @@ export function actionRole(state: GameState, action: Action, cat?: Catalog): Rol
       // The heroes' team decision: the active hero's controller (else the first eligible hero).
       const ids: string[] = state.pendingFinaleChampion?.heroIds ?? [];
       const active = activeRole(state);
+      if (state.aiHeroes && ids.length) {
+        // Mixed team: a human hero decides for the team, not an AI-held active hero.
+        const human = ids.filter((id) => !state.aiHeroes!.includes(id));
+        if (human.length) return human.includes(active) ? active : human[0];
+      }
       return ids.length && !ids.includes(active) ? ids[0] : active;
     }
     case 'combatOrPeril':
@@ -139,6 +144,19 @@ export function mayDispatch(
 /** Roles a given player controls right now. */
 export function rolesOf(roster: Roster, playerId: string): RoleId[] {
   return seatsOfShared(roster, playerId);
+}
+
+/** Is this hero AI-run? Only a hero held by a human claim is human; a human who
+ *  dropped within the reconnection grace keeps the seat (the game waits for them,
+ *  exactly like Sauron) and it becomes AI only once the seat is released. */
+export function isAiHeroRole(roster: Roster | null, heroId: string): boolean {
+  if (!roster) return true;
+  return roster[heroId]?.kind !== 'human';
+}
+
+/** The `GameState.aiHeroes` list implied by a roster (host keeps it in sync). */
+export function aiHeroesFromRoster(state: GameState, roster: Roster): string[] {
+  return state.heroes.filter((h) => isAiHeroRole(roster, h.id)).map((h) => h.id);
 }
 
 /** Roles that no human holds → the AI must run them. */

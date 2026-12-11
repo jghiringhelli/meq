@@ -76,7 +76,7 @@ function applyPeril(s: GameState, cat: Catalog, heroId: HeroId, loc: string, dra
     note: 'Sauron draws three Perils and resolves the applicable one he chooses (the harshest).',
   };
   const actor = treeActor('peril', chosen);
-  if (treeActorIsHuman(s, actor)) {
+  if (treeActorIsHuman(s, actor, heroId)) {
     // The affected hero is human: pause for his printed choice (e.g. Ill-met
     // Company). The surrounding move flow yields on s.pendingTree and resumes.
     stepResolveTree(s, cat, peril.tree, {
@@ -494,7 +494,7 @@ export function playSpecificShadow(
   // Sauron's own choices when a human plays the Eye, or a hero-owned choice like
   // Dark Promises when a human hero is the target. Otherwise it auto-resolves
   // optimally for the deciding side.
-  if (treeActorIsHuman(s, actor)) {
+  if (treeActorIsHuman(s, actor, target.id)) {
     stepResolveTree(s, cat, card.tree, {
       sourceKind: 'shadow', cardId: cid, source: `shadow ${card.name}`,
       heroId: target.id, actor, resumeCombat: opts?.resumeCombat,
@@ -505,13 +505,11 @@ export function playSpecificShadow(
   // "Each hero …" cards (Storms of Mordor) hit every other active hero too.
   if (/^each hero\b/i.test(card.effect)) {
     const others = s.heroes.filter((h) => h.status === 'active' && h.id !== target.id);
-    if (treeActorIsHuman(s, actor)) {
-      if (others.length) {
-        (s.eventTreeQueue ||= []).push({ cardId: cid, name: card.name, tree: card.tree, heroIds: others.map((h) => h.id), sourceKind: 'shadow' });
-        if (!s.pendingTree) drainEventTreeQueue(s, cat);
-      }
-    } else {
-      for (const h of others) autoResolveTree(s, cat, h.id, card.tree, `shadow ${card.name}`, actor);
+    const humanOthers = actor === 'hero' ? others.filter((h) => treeActorIsHuman(s, actor, h.id)) : [];
+    for (const h of others) if (!humanOthers.includes(h)) autoResolveTree(s, cat, h.id, card.tree, `shadow ${card.name}`, actor);
+    if (humanOthers.length) {
+      (s.eventTreeQueue ||= []).push({ cardId: cid, name: card.name, tree: card.tree, heroIds: humanOthers.map((h) => h.id), sourceKind: 'shadow' });
+      if (!s.pendingTree) drainEventTreeQueue(s, cat);
     }
   }
   s.shadowPlayedThisHeroTurn = true;

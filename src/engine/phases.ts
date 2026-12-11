@@ -11,6 +11,7 @@ import { log } from './log';
 import { shuffle } from './rng';
 import { applyOps } from './noncombat';
 import { planEncounter, applyAtoms, autoResolveTree, treeActorIsHuman, statValue, revealMonsters, drainEventTreeQueue, type PlanResult } from './encounter';
+import { heroIsHuman } from './control';
 import { eyePlaceInfluenceOnce, eyeSpawnMonsterOnce, discardMonsterTokens } from './ai';
 import { evalMission, minionsInPlay } from './missions';
 import { maybeDrawPeril, advancePlots, drawShadow, drawPlots, playShadow, playShadowReaction, raiseShadowReaction, sauronAuto, lateGameReset, eyePlaceToken, eyeTrackYield, eyeState } from './sauronmech';
@@ -269,7 +270,7 @@ export function heroRest(state: GameState, cat: Catalog, heroId: HeroId, opts?: 
   // (two if the hero carries the Despondent Corruption card).
   const steps = corruptionRestDefeatSteps(cat, hero);
   const tied = leftmostTied(s);
-  if (s.humanSide === 'Hero' && tied.length > 1 && steps > 0 && !s.pendingChoice) {
+  if (heroIsHuman(s, heroId) && tied.length > 1 && steps > 0 && !s.pendingChoice) {
     // The rulebook lets the resting hero choose among tied leftmost markers.
     requestChoice(s, {
       id: `marker-tie-${heroId}-${steps}`, seat: hero.seat, kind: 'marker-tie',
@@ -473,8 +474,7 @@ export function heroExplore(state: GameState, cat: Catalog, heroId: HeroId): Gam
  *  (a human hero is prompted for any "Choose one"; the AI picks greedily). */
 function resolveEventQuest(s: GameState, cat: Catalog, heroId: HeroId, e: EventCard): void {
   if (e.tree && (e.tree as any).k && (e.tree as any).k !== 'none') {
-    if (treeActorIsHuman(s, 'hero')) {
-      (s.eventTreeQueue ||= []).push({ cardId: e.id, name: e.name, tree: e.tree as any, heroIds: [heroId] });
+    if (treeActorIsHuman(s, 'hero', heroId)) {
       drainEventTreeQueue(s, cat);
     } else {
       autoResolveTree(s, cat, heroId, e.tree, `event ${e.name}`, 'hero');
@@ -880,18 +880,20 @@ function runSauronEvents(s: GameState, cat: Catalog): GameState {
           });
         } else {
           const pick = [...active].sort((a, b) => b.corruption - a.corruption)[0];
-          if (treeActorIsHuman(s, 'hero')) (s.eventTreeQueue ||= []).push({ cardId: e.id, name: e.name, tree, heroIds: [pick.id] });
+          if (treeActorIsHuman(s, 'hero', pick.id)) (s.eventTreeQueue ||= []).push({ cardId: e.id, name: e.name, tree, heroIds: [pick.id] });
           else autoResolveTree(s, cat, pick.id, tree, `event ${e.name}`, 'hero');
         }
         continue;
       }
       if (targets.length) {
-        if (treeActorIsHuman(s, 'hero')) {
+        const humanTargets = targets.filter((h) => treeActorIsHuman(s, 'hero', h.id));
+        for (const target of targets) {
+          if (!humanTargets.includes(target)) autoResolveTree(s, cat, target.id, e.tree, `event ${e.name}`, 'hero');
+        }
+        if (humanTargets.length) {
           (s.eventTreeQueue ||= []).push({
-            cardId: e.id, name: e.name, tree: e.tree as any, heroIds: targets.map((h) => h.id),
+            cardId: e.id, name: e.name, tree: e.tree as any, heroIds: humanTargets.map((h) => h.id),
           });
-        } else {
-          for (const target of targets) autoResolveTree(s, cat, target.id, e.tree, `event ${e.name}`, 'hero');
         }
       }
       continue;
@@ -1496,7 +1498,7 @@ function maybeBeginFinale(s: GameState, cat: Catalog): GameState {
     .sort((a, b) => handPower(b) - handPower(a))[0] ?? s.heroes[0];
   const note = `Finale contested (${trigger} reached the end, ${dom ?? 'neither'} dominant): ${wraith.name} (health ${s.sauron.finaleWraithHealth}, fortitude ${s.sauron.finaleWraithFortitude}, mod ${mod >= 0 ? '+' : ''}${mod}); Sauron reveals his secret mission — ${sauronMission?.name ?? 'unknown'}.`;
   const active = s.heroes.filter((h) => h.status === 'active');
-  if (s.interactiveFinale && s.humanSide === 'Hero' && active.length > 1) {
+  if (s.interactiveFinale && heroIsHuman(s) && active.length > 1) {
     s.pendingFinaleChampion = { wraithId, heroIds: active.map((h) => h.id), note };
     return s;
   }

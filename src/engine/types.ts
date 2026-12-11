@@ -855,6 +855,11 @@ export interface GameState {
   /** M15: which side a human controls. 'Hero' (default) = play the heroes vs the
    *  Lidless Eye AI; 'Sauron' = play Sauron interactively vs AI-driven heroes. */
   humanSide?: Side;
+  /** Mixed teams (online): the heroes the AI controls. When defined it decides
+   *  PER HERO whether a hero's own decisions pause for a human or auto-resolve
+   *  (every hero not listed is human); `humanSide` then only describes Sauron.
+   *  Undefined = legacy behaviour (all heroes human iff `humanSide === 'Hero'`). */
+  aiHeroes?: HeroId[];
   /** M15: actions remaining in the interactive Sauron Action Step (2, or 3 with
    *  three heroes). Set when a human-Sauron turn enters SauronMinions. */
   sauronActionsLeft?: number;

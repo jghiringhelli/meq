@@ -30,7 +30,7 @@ Most items from the pre-launch audit are fixed (token discard and refill, event 
 
 ## Network
 - Peer identity is a client-chosen persistent id (no session token): treat online games as friends-only. A client cannot take another player's open seat, release it, or send malformed actions, but a determined peer who knows another player's id could impersonate them.
-- Per-hero human routing: engine pauses (`treeActorIsHuman`, Rest ties, combat declarations) still use the game-wide `humanSide`, so a mixed human/AI hero team is not distinguished; needs the UI to publish per-hero control into the state.
+- A hero's disconnect likewise keeps the seat (and open decisions) on hold for the grace period, then the AI takes over that hero.
 - A location's reveal is dropped when a token the hero never saw arrives, so tokens already seen there go face-down again.
 - The full redacted state, including the log, is resent on every change.
 - A Sauron disconnect keeps his seat (and his open decisions) on hold for the 3-minute grace period; afterwards the AI answers any open Sauron decision. A kicked player's seat is also held for that grace period.

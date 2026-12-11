@@ -8,6 +8,7 @@ import { shuffle } from './rng';
 import { drawInto as kitDrawInto } from 'boardgame-kit/deck';
 import { log } from './log';
 import { requestChoice } from './choices';
+import { heroIsHuman } from './control';
 import { recoverHero } from './heroLife';
 import { corruptionRestDefeatSteps, corruptionTravelCap } from './corruption';
 import { influenceAt } from './influence';
@@ -290,7 +291,7 @@ export function defeatHero(s: GameState, cat: Catalog, hero: HeroState): void {
   const steps = corruptionRestDefeatSteps(cat, hero);
   let moved: string | undefined;
   const tied = leftmostTied(s);
-  if (s.humanSide === 'Hero' && tied.length > 1 && steps > 0 && !s.pendingChoice) {
+  if (heroIsHuman(s, hero.id) && tied.length > 1 && steps > 0 && !s.pendingChoice) {
     // The hero chooses among tied leftmost markers (resolved by the marker-tie choice).
     requestChoice(s, {
       id: `marker-tie-${hero.id}-${steps}`, seat: hero.seat, kind: 'marker-tie',
