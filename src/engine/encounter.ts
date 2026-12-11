@@ -280,9 +280,8 @@ export function planEncounter(
         return d === null ? 'pending' : [{ op: 'gainStat', stat: open[d], n: atom.n }];
       }
       case 'discardMonsterToken': {
-        const region = heroRegion(s, cat, heroId);
         const locs = Object.entries(s.map.monstersAt)
-          .filter(([loc, arr]) => cat.locations[loc]?.regionColor === region && arr.length > 0).map(([loc]) => loc);
+          .filter(([, arr]) => arr.length > 0).map(([loc]) => loc);
         if (locs.length <= 1) return null;
         const d = pickOne('Discard a monster token from which location?', locs.map((l) => cat.locations[l]?.name ?? l));
         return d === null ? 'pending' : [{ op: 'discardMonsterTokenAt', location: locs[d], n: atom.n }];
@@ -344,6 +343,31 @@ export function planEncounter(
           pool.splice(d, 1);
         }
         return out;
+      }
+      case 'counterPlot': {
+        if (atom.eventId) return null;
+        const active = s.sauron.activePlots ?? [];
+        const pool = atom.scope === 'haven' ? active.filter((m) => !!(m as { location?: string }).location && isHaven(cat, (m as { location?: string }).location as LocationId)) : active;
+        const from = [...(pool.length ? pool : active)].sort((a, b) => plotValue(cat, b.eventId) - plotValue(cat, a.eventId));
+        if (from.length <= 1) return null;
+        const d = pickOne('Remove which active Plot from play?', from.map((m) => cat.plots.find((p) => p.id === m.eventId)?.name ?? m.eventId));
+        return d === null ? 'pending' : [{ ...atom, eventId: from[d].eventId }];
+      }
+      case 'sauronMoveCharacter': {
+        if (atom.who || !humanSauron) return null;
+        const names = [...new Set(Object.values(s.map.charactersAt ?? {}).flat())];
+        if (names.length <= 1) return null;
+        const d = sauronPick('Move which Character?', names);
+        return d === null ? 'pending' : [{ ...atom, who: names[d] }];
+      }
+      case 'removeCharacter': {
+        if (atom.at || !humanSauron) return null;
+        const rgn = findRegion(cat, atom.region) ?? atom.region;
+        const spots = Object.entries(s.map.charactersAt ?? {}).filter(([loc, arr]) => cat.locations[loc]?.regionId === rgn && arr.length);
+        const opts = spots.flatMap(([loc, arr]) => arr.map((who) => ({ loc, who })));
+        if (opts.length <= 1) return null;
+        const d = sauronPick('Remove which Character?', opts.map((o) => `${o.who} (${cat.locations[o.loc]?.name ?? o.loc})`));
+        return d === null ? 'pending' : [{ ...atom, at: `${opts[d].loc}|${opts[d].who}` }];
       }
       case 'placeInfluence': {
         if (atom.where !== 'region' || atom.each || (atom.spread ?? 1) > 1 || !humanSauron) return null;
@@ -607,6 +631,11 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
       return `${dmg} damage (${atom.n}×${per} corruption)`;
     }
     case 'heal': {
+      if (atom.scope === 'damage') {
+        const n = hero.damagePool.length;
+        hero.discard.push(...hero.damagePool.splice(0));
+        return `damage pool (${n}) shuffled into rest pool`;
+      }
       if (atom.scope === 'rest') {
         const n = hero.discard.length;
         hero.deck.push(...shuffle(s, hero.discard.splice(0)));
@@ -672,7 +701,7 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
     case 'explore': return `explore ${atom.location}`;
     case 'discardMonsterToken': {
       for (const [loc, arr] of Object.entries(s.map.monstersAt)) {
-        if (cat.locations[loc]?.regionColor === region && arr.length) { discardMonsterTokens(s, cat, loc, arr.splice(0, atom.n)); break; }
+        if (arr.length) { discardMonsterTokens(s, cat, loc, arr.splice(0, atom.n)); break; }
       }
       return `discard ${atom.n} monster token`;
     }
@@ -961,7 +990,7 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
       for (const [loc, arr] of Object.entries(map)) for (const name of arr) onBoard.push({ name, loc });
       if (!onBoard.length) return '';
       const heroLocs = new Set(s.heroes.filter((h) => h.status === 'active').map((h) => h.location));
-      const pick = onBoard.find((c) => heroLocs.has(c.loc) && c.loc !== dest) ?? onBoard[0];
+      const pick = onBoard.find((c) => c.name === atom.who) ?? onBoard.find((c) => heroLocs.has(c.loc) && c.loc !== dest) ?? onBoard[0];
       placeCharacterUnique(s, pick.name, dest);
       return `Sauron moves ${pick.name} to ${cat.locations[dest]?.name ?? dest}`;
     }
@@ -1063,9 +1092,12 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
     }
     case 'removeCharacter': {
       const rgn = findRegion(cat, atom.region) ?? atom.region;
+      const [atLoc, atWho] = (atom.at ?? '').split('|');
       for (const [loc, arr] of Object.entries(s.map.charactersAt ?? {})) {
+        if (atLoc && (loc !== atLoc || !arr.includes(atWho))) continue;
         if (cat.locations[loc]?.regionId === rgn && arr.length) {
-          const who = arr.shift();
+          if (atWho) arr.splice(arr.indexOf(atWho), 1);
+          const who = atWho || arr.shift();
           if (!arr.length) delete s.map.charactersAt![loc];
           return `removed character ${who} from ${cat.locations[loc]?.name ?? loc}`;
         }
@@ -1097,7 +1129,7 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
       const affectsHaven = (m: { location?: string }) => !!m.location && isHaven(cat, m.location as LocationId);
       const pool = atom.scope === 'haven' ? active.filter(affectsHaven) : active;
       const from = pool.length ? pool : active;
-      const target = [...from].sort((a, b) => plotValue(cat, b.eventId) - plotValue(cat, a.eventId))[0];
+      const target = from.find((m) => m.eventId === atom.eventId) ?? [...from].sort((a, b) => plotValue(cat, b.eventId) - plotValue(cat, a.eventId))[0];
       s.sauron.activePlots = active.filter((e) => e !== target);
       return `countered plot ${cat.plots.find((p) => p.id === target.eventId)?.name ?? target.eventId}`;
     }

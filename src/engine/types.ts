@@ -206,7 +206,7 @@ export type Atom =
   | { op: 'discardRegionInfluence'; n: number }
   | { op: 'damage'; n: number }
   | { op: 'damagePer'; n: number; per: 'corruptionOnHero' }
-  | { op: 'heal'; scope?: 'rest' | 'both' }    // rest pool (and, for 'both' / unset, damage pool) into life
+  | { op: 'heal'; scope?: 'rest' | 'damage' | 'both' }    // rest pool (and, for 'both' / unset, damage pool) into life
   | { op: 'healPer'; per: 'fortitude' | 'strength' | 'agility' | 'wisdom'; shuffleRest?: boolean } // move N damage→rest per stat point (then optionally rest→life)
   | { op: 'training'; n: number }
   | { op: 'gainItem'; item: string }
@@ -254,7 +254,7 @@ export type Atom =
   | { op: 'plotTutor'; ids: string[] }             // the-ithil-stone: fetch a named plot from deck/discard to hand
   | { op: 'skipAmbush' }                           // hero avoids the pending ambush this turn
   | { op: 'moveAnywhere' }                          // hero may move to any location (player choice)
-  | { op: 'sauronMoveCharacter'; location: string } // Sauron banishes a chosen Character to `location`
+  | { op: 'sauronMoveCharacter'; location: string; who?: string } // Sauron banishes a chosen Character to `location`
   | { op: 'clearMonstersAt'; location: string }     // remove all monster tokens from a named location
   | { op: 'removeNear'; location: string; monsters?: number | 'all'; influence?: number } // remove tokens within 1 space of a named location
   | { op: 'removeInfluenceAdjacent'; n: number; location?: string } // remove n influence from EACH location adjacent to the named one (default: the hero)
@@ -267,9 +267,9 @@ export type Atom =
   | { op: 'clearAdjacent'; location?: string }       // remove all influence + monster tokens within 1 space of location (default: the hero)
   | { op: 'handToLife' }                             // shuffle the hero's whole hand into his life pool
   | { op: 'placeFavorToken'; location: string; n: number } // place N favor tokens on a named location
-  | { op: 'removeCharacter'; region: string }       // Sauron discards one Character token from a region
+  | { op: 'removeCharacter'; region: string; at?: string }       // Sauron discards one Character token from a region
   | { op: 'damageMinion'; n: number; region: string } // deal N damage to a minion in a region
-  | { op: 'counterPlot'; scope?: 'haven' }          // hero removes an active plot from play (optionally one affecting a Haven)
+  | { op: 'counterPlot'; scope?: 'haven'; eventId?: string }          // hero removes an active plot from play (optionally one affecting a Haven)
   | { op: 'reviveRelocateMinion' };                 // they-are-terrible: full-heal a minion (board or defeated) and place it on an influenced location
 
 export interface EffOption { label: string; cost?: Atom; eff: EffTree; }
@@ -786,6 +786,8 @@ export interface GameState {
   /** Set by the app (not by self-play sims): human heroes pick the Finale champion. */
   interactiveFinale?: boolean;
   pendingFinaleChampion?: { wraithId: string; heroIds: HeroId[]; note: string } | null;
+  /** Defeated hero waiting for a human Sauron to pick among equidistant Havens. */
+  pendingHaven?: { heroId: HeroId; havens: LocationId[] } | null;
   pendingPerilPick?: { heroId: HeroId; loc: LocationId; drawn: CardId[]; applicable: CardId[]; resumeEnterWindow?: { heroId: HeroId; loc: LocationId } } | null;
   /** A human-controlled Sauron's pending reaction Shadow window (rulebook p.20):
    *  one Shadow card per hero turn, offered at four windows. `window` is the

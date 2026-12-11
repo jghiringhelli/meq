@@ -1151,7 +1151,8 @@
             "eff": {
               "k": "op",
               "atom": {
-                "op": "moveAdjacent"
+                "op": "moveAdjacent",
+                "by": "sauron"
               }
             }
           }
@@ -2096,10 +2097,22 @@
       "ops": [],
       "effectKind": "flavor",
       "tree": {
-        "k": "op",
-        "atom": {
-          "op": "gainCorruption",
-          "n": 1
+        "k": "if",
+        "cond": {
+          "cmp": "lt",
+          "left": {
+            "stat": "wisdom"
+          },
+          "right": {
+            "count": "monstersInRegion"
+          }
+        },
+        "then": {
+          "k": "op",
+          "atom": {
+            "op": "gainCorruption",
+            "n": 1
+          }
         }
       },
       "partial": false
@@ -2595,7 +2608,8 @@
             "eff": {
               "k": "op",
               "atom": {
-                "op": "moveAdjacent"
+                "op": "moveAdjacent",
+                "by": "sauron"
               }
             }
           }

@@ -4,7 +4,7 @@ import { beginCombat, resolveCombatChoice, resolveDefenderChoice, resolveSauronD
 import { spendActionForCombat } from './phases';
 import { resolveQuestRewardChoice } from './quests';
 import { resolveSurveyChoice } from './economy';
-import { clone, moveHero, advanceLeftmostMarker, resolveTrainingChoice } from './mechanics';
+import { clone, moveHero, advanceLeftmostMarker, resolveTrainingChoice, resolveHavenChoice, raiseHavenChoice } from './mechanics';
 import { retrieveGollumPlot } from './sauronmech';
 import { log } from './log';
 
@@ -61,6 +61,12 @@ export function resolveChoice(state: GameState, cat: Catalog, optionId: string):
       let moved = advanceLeftmostMarker(s, optionId as never);
       for (let i = 1; i < steps; i++) moved = advanceLeftmostMarker(s) ?? moved;
       log(s, 'hero-rest', heroId, `Sauron's ${moved ?? 'leftmost'} marker advances (chosen)`);
+      raiseHavenChoice(s, cat);
+      return s;
+    }
+    case 'haven-tie': {
+      const s = clone(cleared);
+      resolveHavenChoice(s, cat, optionId);
       return s;
     }
     case 'escape-move': {

@@ -418,7 +418,7 @@
             "eff": {
               "k": "op",
               "atom": {
-                "op": "discardRegionInfluence",
+                "op": "removeInfluence",
                 "n": 1
               }
             }
@@ -686,10 +686,13 @@
             }
           },
           {
-            "k": "op",
-            "atom": {
-              "op": "moveToEncounter",
-              "location": "belfalas"
+            "k": "optional",
+            "eff": {
+              "k": "op",
+              "atom": {
+                "op": "moveToEncounter",
+                "location": "belfalas"
+              }
             }
           }
         ]
@@ -897,11 +900,12 @@
             }
           },
           {
-            "label": "Recover damage into life pool",
+            "label": "Shuffle damage pool into rest pool",
             "eff": {
               "k": "op",
               "atom": {
-                "op": "heal"
+                "op": "heal",
+                "scope": "damage"
               }
             }
           }
@@ -943,11 +947,12 @@
             }
           },
           {
-            "label": "Recover damage into life pool",
+            "label": "Shuffle damage pool into rest pool",
             "eff": {
               "k": "op",
               "atom": {
-                "op": "heal"
+                "op": "heal",
+                "scope": "damage"
               }
             }
           }
