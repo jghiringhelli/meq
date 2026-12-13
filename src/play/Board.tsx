@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Catalog, GameState } from '../engine/types';
 import { STORY_FINALE } from '../engine/types';
 import { reserveMinions } from '../engine/sauronPlay';
+import { splitReveal } from '../engine/encounter';
 import { characterArt, minionArt, heroArt, token, plotArt, eventArt, monsterArt, shadowPoolArt, boardArt } from '../data/art';
 import { useInspect, type InspectPayload } from './CardInspector';
 
@@ -165,37 +166,39 @@ export default function Board({ state, cat, moveTargets, onMove, moveHints, cons
           subtitle: `Minion · Health ${hp}/${m.health} · Fort ${m.fortitude} · Str ${m.strength} · Wis ${m.wisdom}`,
           text: m.ability } : undefined });
     }
-    const monCount: Record<string, number> = {};
-    for (const id of state.map.monstersAt[lid] ?? []) monCount[id] = (monCount[id] ?? 0) + 1;
     // Monster tokens are placed facedown: heroes see only the square region-pair
     // token back, never which monster it is — UNLESS revealed (combat, Argalad's
     // Scout, or an "examine tokens" effect). Sauron always sees every face.
     const regionFill = REGION_COLOR[cat.locations[lid]?.regionColor] ?? '#6a4a2a';
-    const revealed = (sauronView ?? state.humanSide === 'Sauron') || (state.map.revealedMonstersAt ?? []).includes(lid);
-    for (const [id, c] of Object.entries(monCount)) {
+    const all = sauronView ?? state.humanSide === 'Sauron';
+    // Per-token reveal: faces the heroes already saw stay up; later arrivals stay face-down.
+    const sp = all ? { seen: (state.map.monstersAt[lid] ?? []) as string[], seenRumors: state.map.rumorsAt?.[lid] ?? 0, hidden: 0 } : splitReveal(state.map, lid);
+    const seenCount: Record<string, number> = {};
+    for (const id of sp.seen) seenCount[id] = (seenCount[id] ?? 0) + 1;
+    for (const [id, c] of Object.entries(seenCount)) {
       const mon = cat.monsters[id];
-      figs.push({ key: 'mon' + id, art: revealed ? monsterArt(id) : '', border: MONSTER_BORDER, count: c,
-        label: revealed ? (mon?.name ?? id) : 'Monster token', fill: regionFill,
-        init: revealed ? (mon?.name ?? '?')[0] : '', facedown: !revealed,
-        tip: revealed && mon
+      figs.push({ key: 'mon' + id, art: monsterArt(id), border: MONSTER_BORDER, count: c,
+        label: mon?.name ?? id, fill: regionFill,
+        init: (mon?.name ?? '?')[0], facedown: false,
+        tip: mon
           ? `${mon.name}${c > 1 ? ` ×${c}` : ''}\nFortitude ${mon.fortitude} · Strength ${mon.strength} · Wisdom ${mon.wisdom}\n${mon.ability}`
-          : 'Facedown monster token — hidden until combat or a reveal effect (Argalad’s Scout).',
-        inspect: revealed && mon ? { title: mon.name, img: monsterArt(id),
+          : undefined,
+        inspect: mon ? { title: mon.name, img: monsterArt(id),
           subtitle: `Monster · Fort ${mon.fortitude} · Str ${mon.strength} · Wis ${mon.wisdom}`,
           text: mon.ability } : undefined });
     }
     // False-rumor (blank) tokens are placed facedown too: to a hero they are
     // indistinguishable from a real monster token (the bluff); Sauron knows.
-    const rumorCount = state.map.rumorsAt?.[lid] ?? 0;
-    if (rumorCount > 0) {
-      figs.push({ key: 'rumor', art: '', border: MONSTER_BORDER, count: rumorCount,
-        label: revealed ? 'False rumor' : 'Monster token', fill: regionFill,
-        init: '', facedown: true,
-        tip: revealed
-          ? 'False rumor — a blank token placed as a bluff (no monster). It is discarded if flipped in combat.'
-          : 'Facedown monster token — hidden until combat or a reveal effect (Argalad’s Scout).' });
+    if (sp.seenRumors > 0) {
+      figs.push({ key: 'rumor', art: '', border: MONSTER_BORDER, count: sp.seenRumors,
+        label: 'False rumor', fill: regionFill, init: '', facedown: true,
+        tip: 'False rumor — a blank token placed as a bluff (no monster). It is discarded if flipped in combat.' });
     }
-    for (const cid of state.map.charactersAt?.[lid] ?? []) {
+    if (sp.hidden > 0) {
+      figs.push({ key: 'monhidden', art: '', border: MONSTER_BORDER, count: sp.hidden,
+        label: 'Monster token', fill: regionFill, init: '', facedown: true,
+        tip: 'Facedown monster token — hidden until combat or a reveal effect (Argalad’s Scout).' });
+    }    for (const cid of state.map.charactersAt?.[lid] ?? []) {
       const canConsult = !!onConsult && (consultable ?? []).includes(cid) && !consultDisabled;
       figs.push({
         key: 'chr' + cid, art: characterArt(cid), border: ALLY_BORDER, count: 1,

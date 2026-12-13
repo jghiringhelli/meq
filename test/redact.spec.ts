@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { cat, freshGame, toHeroActions } from './helpers';
 import { redactFor, HIDDEN } from '../src/net/redact';
+import { pruneReveals } from '../src/engine/encounter';
 import { actionRole, SAURON_ROLE } from '../src/net/roles';
 import { applyRemoteAction } from '../src/net/host';
 import { engageableMonsters } from '../src/engine/phases';
@@ -134,7 +135,7 @@ describe('redactFor — online state redaction', () => {
     expect(next.pendingCombat).toBeTruthy();
   });
 
-  it('blanks look like monster tokens to heroes, and a token arriving after a reveal stays face-down', () => {
+  it('blanks look like monster tokens to heroes, and a token arriving after a reveal stays face-down (seen ones stay up)', () => {
     const s = toHeroActions(freshGame());
     const [m1, m2] = Object.keys(cat.monsters) as never[];
     const loc = s.heroes[0].location;
@@ -148,7 +149,13 @@ describe('redactFor — online state redaction', () => {
     expect(redactFor(s, [s.heroes[0].id]).map.monstersAt[loc]).toEqual([m1]);
     s.map.monstersAt[loc] = [m1, m2];
     const later = redactFor(s, [s.heroes[0].id]);
-    expect(later.map.monstersAt[loc]).toEqual([HIDDEN, HIDDEN, HIDDEN]);
+    expect(later.map.monstersAt[loc]).toEqual([m1, HIDDEN]);
+    expect(later.map.rumorsAt?.[loc]).toBe(1);
     expect(later.map.revealedMonstersAt).not.toContain(loc);
+    // the seen token leaves and tokens arrive later, even with the same face: all unseen
+    s.map.monstersAt[loc] = [m2];
+    pruneReveals(s.map);
+    s.map.monstersAt[loc] = [m2, m1];
+    expect(redactFor(s, [s.heroes[0].id]).map.monstersAt[loc]).toEqual([HIDDEN, HIDDEN]);
   });
 });

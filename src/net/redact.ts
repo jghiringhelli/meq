@@ -7,7 +7,7 @@
 // counts still render. The game's own UI already tolerates unknown ids.
 import type { GameState, Combatant, HeroState, Choice } from '../engine/types';
 import { SAURON_ROLE } from './roles';
-import { pruneReveals } from '../engine/encounter';
+import { pruneReveals, splitReveal } from '../engine/encounter';
 
 export const HIDDEN = '?';
 const HAND_LINE = / cards: .*$/;
@@ -76,23 +76,19 @@ export function redactFor(state: GameState, roles: string[]): GameState {
       revealedMonstersAt: [...(state.map.revealedMonstersAt ?? [])], revealedTokens: { ...state.map.revealedTokens },
     };
     pruneReveals(map);
-    const revealed = new Set(map.revealedMonstersAt);
-    // A blank looks exactly like a monster token: fold unrevealed blanks into the face-down '?' pile.
+    // A blank looks exactly like a monster token: fold unseen blanks into the face-down '?' pile.
+    // Tokens seen earlier keep their face; only tokens that arrived afterwards stay hidden.
     const rumorsAt: Record<string, number> = {};
     const monstersAt: Record<string, string[]> = {};
+    const partial: Record<string, { m: string[]; r: number }> = {};
     for (const loc of new Set([...Object.keys(map.monstersAt), ...Object.keys(map.rumorsAt)])) {
-      const ids = map.monstersAt[loc] ?? [];
-      const blanks = map.rumorsAt[loc] ?? 0;
-      if (revealed.has(loc)) {
-        monstersAt[loc] = ids;
-        if (blanks) rumorsAt[loc] = blanks;
-      } else {
-        monstersAt[loc] = [...mask(ids)!, ...Array<string>(blanks).fill(HIDDEN)];
-      }
+      const sp = splitReveal(map, loc);
+      monstersAt[loc] = [...sp.seen, ...Array<string>(sp.hidden).fill(HIDDEN)];
+      if (sp.seenRumors) rumorsAt[loc] = sp.seenRumors;
+      if (sp.hidden && (sp.seen.length || sp.seenRumors)) partial[loc] = { m: [...sp.seen], r: sp.seenRumors };
     }
-    out.map = { ...state.map, monstersAt, rumorsAt, revealedMonstersAt: map.revealedMonstersAt, revealedTokens: undefined };
+    out.map = { ...state.map, monstersAt, rumorsAt, revealedMonstersAt: map.revealedMonstersAt, revealedTokens: partial as never };
   }
-
   // Secret missions.
   if (!isSauron) out.secretSauronMission = undefined;
   if (!hasHero) out.secretHeroMission = undefined;

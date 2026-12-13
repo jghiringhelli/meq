@@ -1,4 +1,5 @@
 import type { Catalog, GameState } from '../engine/types';
+import { splitReveal } from '../engine/encounter';
 
 /** One clickable line of the Locator panel: a location plus what is there. */
 export interface LocRow { loc: string; locName: string; items: string[]; }
@@ -23,18 +24,12 @@ export function buildTokenRows(state: GameState, cat: Catalog, sauronView: boole
     ...Object.keys(state.map.monstersAt ?? {}), ...Object.keys(state.map.rumorsAt ?? {}), ...Object.keys(state.map.minionsAt ?? {}),
   ]);
   for (const loc of locs) {
-    const revealed = sauronView || (state.map.revealedMonstersAt ?? []).includes(loc);
+    const sp = sauronView ? { seen: (state.map.monstersAt?.[loc] ?? []) as string[], seenRumors: state.map.rumorsAt?.[loc] ?? 0, hidden: 0 } : splitReveal(state.map, loc);
     const counts: Record<string, number> = {};
-    for (const id of state.map.monstersAt?.[loc] ?? []) counts[id] = (counts[id] ?? 0) + 1;
-    const rumors = state.map.rumorsAt?.[loc] ?? 0;
-    if (revealed) {
-      for (const [id, c] of Object.entries(counts)) entries.push([loc, `${cat.monsters[id]?.name ?? id}${c > 1 ? ` ×${c}` : ''}`]);
-      if (rumors > 0) entries.push([loc, `False rumor${rumors > 1 ? ` ×${rumors}` : ''}`]);
-    } else {
-      const n = Object.values(counts).reduce((a, b) => a + b, 0) + rumors;
-      if (n > 0) entries.push([loc, `face-down token${n > 1 ? ` ×${n}` : ''}`]);
-    }
-    for (const mid of state.map.minionsAt?.[loc] ?? []) {
+    for (const id of sp.seen) counts[id] = (counts[id] ?? 0) + 1;
+    for (const [id, c] of Object.entries(counts)) entries.push([loc, `${cat.monsters[id]?.name ?? id}${c > 1 ? ` ×${c}` : ''}`]);
+    if (sp.seenRumors > 0) entries.push([loc, `False rumor${sp.seenRumors > 1 ? ` ×${sp.seenRumors}` : ''}`]);
+    if (sp.hidden > 0) entries.push([loc, `face-down token${sp.hidden > 1 ? ` ×${sp.hidden}` : ''}`]);    for (const mid of state.map.minionsAt?.[loc] ?? []) {
       const m = cat.minions[mid];
       const hp = state.map.minionHealth?.[mid] ?? m?.health;
       entries.push([loc, `${m?.name ?? mid} (minion${m ? ` · health ${hp}/${m.health}` : ''})`]);

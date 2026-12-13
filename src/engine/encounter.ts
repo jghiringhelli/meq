@@ -12,7 +12,7 @@
 // (no stored continuations) and fully deterministic.
 
 import type {
-  Catalog, GameState, HeroId, EffTree, Atom, Cond, Metric, EffOption, LocationId,
+  Catalog, GameState, HeroId, EffTree, Atom, Cond, Metric, EffOption, LocationId, MonsterId,
 } from './types';
 import { STORY_FINALE } from './types';
 import { placeCharacterUnique } from './characters';
@@ -52,27 +52,52 @@ export function revealMonsters(s: GameState, locs: LocationId[]): number {
   return n;
 }
 
-/** Forget a location's reveal once its tokens are gone or a token the hero never
- *  saw has arrived (a later token must not appear face-up). Mutates `map`. */
+/** Keep each location's reveal snapshot to tokens that are still there (a
+ *  token that arrives later never inherits a stale face) and list in
+ *  `revealedMonstersAt` only locations where EVERY token has been seen.
+ *  Mutates `map`. Partly-seen locations keep their snapshot; see `splitReveal`. */
 export function pruneReveals(map: GameState['map']): void {
-  if (!map.revealedMonstersAt?.length) return;
+  if (!map.revealedMonstersAt?.length && !Object.keys(map.revealedTokens ?? {}).length) return;
   const snaps = map.revealedTokens ?? {};
-  map.revealedMonstersAt = map.revealedMonstersAt.filter((loc) => {
+  for (const loc of Object.keys(snaps)) {
     const mons = map.monstersAt[loc] ?? [];
     const rumors = map.rumorsAt?.[loc] ?? 0;
-    if (!mons.length && !rumors) { delete snaps[loc]; return false; }
+    if (!mons.length && !rumors) { delete snaps[loc]; continue; }
+    const seen = intersect(mons, snaps[loc].m);
+    snaps[loc] = { m: seen, r: Math.min(rumors, snaps[loc].r) };
+  }
+  map.revealedMonstersAt = (map.revealedMonstersAt ?? []).filter((loc) => {
+    const mons = map.monstersAt[loc] ?? [];
+    const rumors = map.rumorsAt?.[loc] ?? 0;
+    if (!mons.length && !rumors) return false;
     const snap = snaps[loc];
     if (!snap) return true; // legacy save: keep as revealed
-    const seen = [...snap.m];
-    for (const id of mons) {
-      const i = seen.indexOf(id);
-      if (i < 0) return false;
-      seen.splice(i, 1);
-    }
-    return rumors <= snap.r;
+    return snap.m.length === mons.length && snap.r === rumors;
   });
 }
-// ---- metrics & conditions ----------------------------------------------
+
+function intersect(actual: MonsterId[], snap: MonsterId[]): MonsterId[] {
+  const pool = [...snap];
+  const out: MonsterId[] = [];
+  for (const id of actual) {
+    const i = pool.indexOf(id);
+    if (i >= 0) { pool.splice(i, 1); out.push(id); }
+  }
+  return out;
+}
+
+/** What a hero may know about the tokens at one location: the faces already
+ *  seen, how many false rumors were seen, and how many are still face-down. */
+export function splitReveal(map: GameState['map'], loc: LocationId): { seen: MonsterId[]; seenRumors: number; hidden: number } {
+  const mons = (map.monstersAt[loc] ?? []) as MonsterId[];
+  const rumors = map.rumorsAt?.[loc] ?? 0;
+  const snap = map.revealedTokens?.[loc];
+  if (map.revealedMonstersAt?.includes(loc) && !snap) return { seen: mons, seenRumors: rumors, hidden: 0 };
+  if (!snap) return { seen: [], seenRumors: 0, hidden: mons.length + rumors };
+  const seen = intersect(mons, snap.m);
+  const seenRumors = Math.min(rumors, snap.r);
+  return { seen, seenRumors, hidden: mons.length - seen.length + rumors - seenRumors };
+}// ---- metrics & conditions ----------------------------------------------
 
 // "Your region" on an Encounter/Event card means the single color half of the
 // board (e.g. "Brown" within the merged Mordor and Brown Lands encounter-deck
