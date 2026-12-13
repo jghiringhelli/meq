@@ -31,10 +31,10 @@ Found in the pre-beta fidelity audit and not fixed yet. Reports and PRs welcome.
 
 ## Pre-launch audit (remaining items)
 Most items from the pre-launch audit are fixed (token discard and refill, event scopes, influence cap, minion healing, Peril triggers, combat ordering, Shadow Pool cap, Grievous Loss). Left open:
-- The Event-step hero choice for Sauron choose one hero only applies when more than one hero is active.
+- Nothing open from this audit. (The Event-step hero choice for Sauron choose one hero is only a choice with more than one active hero; with one, it applies to that hero.)
 
 ## Network
 - A hero's disconnect likewise keeps the seat (and open decisions) on hold for the grace period, then the AI takes over that hero.
-- A location's reveal is dropped when a token the hero never saw arrives, so tokens already seen there go face-down again.
+- Reveals are per token: faces a hero already saw stay up; tokens that arrive afterwards stay face-down.
 - The full redacted state, including the log, is resent on every change.
 - A Sauron disconnect keeps his seat (and his open decisions) on hold for the 3-minute grace period; afterwards the AI answers any open Sauron decision. A kicked player's seat is also held for that grace period.

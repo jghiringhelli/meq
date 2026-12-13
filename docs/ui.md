@@ -14,11 +14,12 @@ a local opt-in enhancement.
 
 ## Component tree (`src/play/`)
 ```
-PlayTab                      ← owns GameState, wires engine ↔ view; hot-seat controller
+PlayTab                      ← owns GameState, wires engine ↔ view
 ├─ PhaseRail                 ← current round/phase; "advance phase" button; whose turn
 ├─ CounterBar                ← Story Track, per-hero Life/Corruption, Sauron Influence
 ├─ PlotRow                   ← Sauron's active plots + step progress (counters)
-├─ BoardView (SVG)           ← locations as nodes, path edges, hero + minion tokens
+├─ BoardView (SVG)           ← locations as nodes, path edges, hero + minion tokens, Favor/Plot badges
+├─ LocatorPanel              ← floating tabs (Phases, Tokens, Favor, Characters, Quests, Plots); click centers the map
 │   └─ LocationNode          ← click to select move target when it's a legal move
 ├─ HeroPanel (× seats)       ← active hero: hand of Adventure cards, actions remaining, gear
 │   └─ AdventureCardView     ← play/move; disabled when not legal
@@ -33,8 +34,7 @@ PlayTab                      ← owns GameState, wires engine ↔ view; hot-seat
 - One `state`; every user action calls an engine function and replaces `state` with the result.
 - Legal-move highlighting is derived by asking the engine (`mechanics.legalMoves(state)`), never
   recomputed in the component.
-- Hot-seat: `PlayTab` shows only the active seat's hidden hand; a "pass device" interstitial appears at
-  seat handoff. Combat reveals are staged so neither side sees the other's pick before both commit.
+- Local play has one human side; two humans play online (no shared-device screen). Hidden information is redacted per viewer in online play (src/net/redact.ts); combat reveals are staged so neither side sees the other's pick before both commit.
 - In `vite dev`, `state` is mirrored to `game-logs/latest.json` on every action (reference debug loop).
 
 ## Dev tabs (optional, `?dev=1`)

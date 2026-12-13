@@ -14,6 +14,7 @@ import DialogFocus from './DialogFocus';
 import { useEffect, useMemo, useState } from 'react';
 import type { Catalog, GameState, CardId, LocationId } from '../engine/types';
 import { useInspect } from './CardInspector';
+import { splitReveal } from '../engine/encounter';
 import {
   monsterArt, minionArt, plotArt, shadowArt, perilArt, corruptionArt, heroArt,
   encounterArt, eventArt, combatCardArt, itemArt, characterArt,
@@ -134,23 +135,18 @@ function boardGroups(cat: Catalog, state: GameState, sauronView: boolean): RefGr
   sections.push({ label: 'Minions', items: minionItems.sort(byName), empty: 'none on the board' });
 
   // Monsters — hidden-info aware.
-  const revealed = new Set(m.revealedMonstersAt ?? []);
   const monLocs = new Set<string>([...Object.keys(m.monstersAt ?? {}), ...Object.keys(m.rumorsAt ?? {})]);
   const monItems: RefItem[] = [];
   for (const loc of monLocs) {
     const mons = m.monstersAt?.[loc] ?? [];
     const rumors = m.rumorsAt?.[loc] ?? 0;
     if (!mons.length && !rumors) continue;
-    if (!heroView || revealed.has(loc)) {
-      const parts = mons.map((id) => cat.monsters[id]?.name ?? id);
-      if (rumors) parts.push(`${rumors} false rumor${rumors > 1 ? 's' : ''}`);
-      monItems.push({ id: `mon-${loc}`, name: locName(cat, loc), sub: parts.join(', ') });
-    } else {
-      const tokens = mons.length + rumors;
-      monItems.push({ id: `mon-${loc}`, name: locName(cat, loc), sub: `${tokens} face-down token${tokens > 1 ? 's' : ''}` });
-    }
-  }
-  sections.push({ label: 'Monsters', items: monItems.sort(byName), empty: 'none on the board' });
+    const sp = heroView ? splitReveal(m, loc) : { seen: mons as string[], seenRumors: rumors, hidden: 0 };
+    const parts = sp.seen.map((id) => cat.monsters[id]?.name ?? id);
+    if (sp.seenRumors) parts.push(`${sp.seenRumors} false rumor${sp.seenRumors > 1 ? 's' : ''}`);
+    if (sp.hidden) parts.push(`${sp.hidden} face-down token${sp.hidden > 1 ? 's' : ''}`);
+    monItems.push({ id: `mon-${loc}`, name: locName(cat, loc), sub: parts.join(', ') });
+  }  sections.push({ label: 'Monsters', items: monItems.sort(byName), empty: 'none on the board' });
 
   // Characters / allies: ALWAYS list every Character in the game (all 8),
   // showing where each is currently placed, or "not yet placed" if its Quote
