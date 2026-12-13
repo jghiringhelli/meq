@@ -70,6 +70,10 @@ export function buildQuestRows(state: GameState, cat: Catalog): LocRow[] {
   return group(cat, entries);
 }
 
+export function buildFavorRows(state: GameState, cat: Catalog): LocRow[] {
+  return group(cat, Object.entries(state.map.favorAt ?? {}).filter(([, n]) => n > 0).map(([loc, n]): [string, string] => [loc, `Favor ×${n}`]));
+}
+
 export function buildPlotRows(state: GameState, cat: Catalog): LocRow[] {
   return group(cat, (state.sauron.activePlots ?? []).flatMap((pm): [string, string][] => pm.location ? [[pm.location, cat.plots.find((x) => x.id === pm.eventId)?.name ?? pm.eventId]] : []));
 }
