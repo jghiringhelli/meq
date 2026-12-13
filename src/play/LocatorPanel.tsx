@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import type { Catalog, GameState } from '../engine/types';
 import { buildBlocks, liveInfo } from './PhaseTracker';
-import { buildCharacterRows, buildPlotRows, buildQuestRows, buildTokenRows, type LocRow } from './locator';
+import { buildCharacterRows, buildFavorRows, buildPlotRows, buildQuestRows, buildTokenRows, type LocRow } from './locator';
 
-type Tab = 'phases' | 'tokens' | 'chars' | 'quests' | 'plots';
+type Tab = 'phases' | 'tokens' | 'favor' | 'chars' | 'quests' | 'plots';
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'phases', label: 'Phases' }, { id: 'tokens', label: 'Tokens' }, { id: 'chars', label: 'Characters' },
+  { id: 'phases', label: 'Phases' }, { id: 'tokens', label: 'Tokens' }, { id: 'favor', label: 'Favor' }, { id: 'chars', label: 'Characters' },
   { id: 'quests', label: 'Quests' }, { id: 'plots', label: 'Plots' },
 ];
 
@@ -22,6 +22,7 @@ export default function LocatorPanel({ state, cat, sauronView, onFocus, onPrevie
   const [tab, setTab] = useState<Tab>('tokens');
 
   const rows: LocRow[] = tab === 'tokens' ? buildTokenRows(state, cat, sauronView)
+    : tab === 'favor' ? buildFavorRows(state, cat)
     : tab === 'chars' ? buildCharacterRows(state, cat)
     : tab === 'quests' ? buildQuestRows(state, cat)
     : tab === 'plots' ? buildPlotRows(state, cat) : [];

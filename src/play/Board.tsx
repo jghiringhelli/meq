@@ -631,8 +631,23 @@ export default function Board({ state, cat, moveTargets, onMove, moveHints, cons
                 const art = token('favor');
                 const fx = -(rr - 2), fy = rr - 2;
                 return art
-                  ? <image href={art} x={fx - 16 * s} y={fy - 16 * s} width={32 * s} height={32 * s} />
-                  : <g transform={`translate(${fx},${fy})`}><circle r={13 * s} fill="#d8b24a" stroke="#5a4410" strokeWidth={3 * s} /><text y={7 * s} textAnchor="middle" fontSize={18 * s} fontWeight={700} fill="#3a2c08">{favor}</text></g>;
+                  ? <g transform={`translate(${fx},${fy})`} data-testid="favor-badge" data-loc={l.id}>
+                      <title>{`Favor tokens: ${favor}`}</title>
+                      <circle r={30 * s} fill="#ffd970" fillOpacity={0.3} stroke="#ffd970" strokeWidth={3 * s}>
+                        <animate attributeName="stroke-opacity" values="1;0.35;1" dur="1.8s" repeatCount="indefinite" />
+                      </circle>
+                      <image href={art} x={-24 * s} y={-24 * s} width={48 * s} height={48 * s} />
+                      <circle cx={20 * s} cy={-18 * s} r={11 * s} fill="#3a2c08" stroke="#ffd970" strokeWidth={2 * s} />
+                      <text x={20 * s} y={-12 * s} textAnchor="middle" fontSize={16 * s} fontWeight={700} fill="#ffe9a0">{favor}</text>
+                    </g>
+                  : <g transform={`translate(${fx},${fy})`} data-testid="favor-badge" data-loc={l.id}>
+                      <title>{`Favor tokens: ${favor}`}</title>
+                      <circle r={30 * s} fill="#ffd970" fillOpacity={0.3} stroke="#ffd970" strokeWidth={3 * s}>
+                        <animate attributeName="stroke-opacity" values="1;0.35;1" dur="1.8s" repeatCount="indefinite" />
+                      </circle>
+                      <circle r={22 * s} fill="#d8b24a" stroke="#5a4410" strokeWidth={3 * s} />
+                      <text y={9 * s} textAnchor="middle" fontSize={26 * s} fontWeight={700} fill="#3a2c08">{favor}</text>
+                    </g>;
               })()}
 
               {/* active Sauron plot marker (red numbered token): a plot on the
@@ -644,14 +659,17 @@ export default function Board({ state, cat, moveTargets, onMove, moveHints, cons
                 const pm = (state.sauron.activePlots ?? [])[pidx];
                 const plot = cat.plots.find((p) => p.id === pm.eventId);
                 const img = token('plotMarker' + (pidx + 1));
-                const w = 40 * s, my = -(rr + 14 * s);
+                const w = 64 * s, my = -(rr + 22 * s);
                 return (
                   <g transform={`translate(0,${my})`} style={{ cursor: 'help' }}>
                     <title>{`Active plot ${pidx + 1}: ${plot?.name ?? pm.eventId}\n${plot?.affectsText ?? ''}`}</title>
+                    <circle r={w * 0.62} fill="#ff5a4a" fillOpacity={0.25} stroke="#ff5a4a" strokeWidth={3 * s} data-testid="plot-badge" data-loc={l.id}>
+                      <animate attributeName="stroke-opacity" values="1;0.35;1" dur="1.8s" repeatCount="indefinite" />
+                    </circle>
                     {img
                       ? <image href={img} x={-w / 2} y={-w / 2} width={w} height={w} preserveAspectRatio="xMidYMid meet" />
-                      : (<g><circle r={15 * s} fill="#7a0f0f" stroke="#e8b0a0" strokeWidth={3 * s} />
-                          <text y={6 * s} textAnchor="middle" fontSize={17 * s} fontWeight={700} fill="#ffe8e0">{pidx + 1}</text></g>)}
+                      : (<g><circle r={24 * s} fill="#7a0f0f" stroke="#e8b0a0" strokeWidth={3 * s} />
+                          <text y={9 * s} textAnchor="middle" fontSize={28 * s} fontWeight={700} fill="#ffe8e0">{pidx + 1}</text></g>)}
                   </g>
                 );
               })()}
