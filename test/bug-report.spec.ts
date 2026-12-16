@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { recordCrash, loadLastCrash, clearLastCrash, exportProblemReport } from '../src/play/persistence';
-import { buildBugReportUrl, buildBugReportSummaryText, GITHUB_REPO } from '../src/play/bugReport';
+import { buildBugReportUrl, buildBugReportSummaryText, buildGameShareUrl, GITHUB_REPO } from '../src/play/bugReport';
 
 // Vitest here runs in a bare Node environment (no jsdom), so there's no
 // global `localStorage` at all — persistence.ts already degrades gracefully
@@ -86,4 +86,14 @@ describe('bug report / crash persistence helpers', () => {
     expect(text).not.toContain('github.com');
   });
 
+});
+
+describe('buildGameShareUrl', () => {
+  it('labels the issue game-log and carries seed/result without personal data', () => {
+    const u = new URL(buildGameShareUrl({ seed: 42, winner: 'Sauron', winReason: 'ring', turn: 7, humanSide: 'Hero', filename: 'x.json' }));
+    expect(u.pathname).toBe('/' + GITHUB_REPO + '/issues/new');
+    expect(u.searchParams.get('labels')).toBe('game-log');
+    expect(u.searchParams.get('title')).toContain('seed 42');
+    expect(u.searchParams.get('body')).toContain('x.json');
+  });
 });

@@ -69,3 +69,27 @@ export function buildBugReportSummaryText(opts: {
   ].filter((l): l is string => l !== null);
   return lines.join('\n');
 }
+
+/** Prefilled issue for an opt-in, anonymous finished-game share (used to study and improve the AI).
+ *  Only seed, outcome and basic setup go in the URL; the JSON log is attached by the player. */
+export function buildGameShareUrl(opts: {
+  seed: number; winner?: string | null; winReason?: string | null; turn?: number | null;
+  humanSide?: string | null; filename: string;
+}): string {
+  const { seed, winner, winReason, turn, humanSide, filename } = opts;
+  const title = `Game log (seed ${seed}, ${winner ?? 'unfinished'} wins)`;
+  const body = [
+    'Shared game log — thanks! This helps improve the AI.',
+    '',
+    `Seed: ${seed}`,
+    `Winner: ${winner ?? 'none'}${winReason ? ` — ${winReason}` : ''}`,
+    turn != null ? `Turn: ${turn}` : null,
+    humanSide ? `Human side: ${humanSide}` : null,
+    '',
+    `**Drag the downloaded file (\`${filename}\`) into this box before submitting.** Anything you post here is public. The log has game events only: no names or personal data.`,
+    '',
+    'Optional: how did the AI play? Anything that felt dumb or unfair?',
+  ].filter((l): l is string => l !== null).join('\n');
+  const params = new URLSearchParams({ title, body, labels: 'game-log' });
+  return `https://github.com/${GITHUB_REPO}/issues/new?${params.toString()}`;
+}
