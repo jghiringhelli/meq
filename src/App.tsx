@@ -32,6 +32,7 @@ import NewGameSetup from './play/NewGameSetup';
 import SauronPanel from './play/SauronPanel';
 import SauronSummary from './play/SauronSummary';
 import MissionPanel from './play/MissionPanel';
+import ShareGame from './play/ShareGame';
 import { evalMission } from './engine/missions';
 import TurnCycle from './play/TurnCycle';
 import { JoinScreen, NetPanel } from './play/NetPanel';
@@ -1075,6 +1076,7 @@ export default function App() {
       {state.winner && (
         <div className="game-over-banner" role="status">
           <b>Game over — {state.winner} wins.</b> Use ☰ Main menu to start a new game.
+          {' '}<ShareGame state={roster && net.role !== 'off' ? redactFor(state, rolesOf(roster, net.playerId)) : state} revealSide={viewerSide} />
         </div>
       )}
       {heroPanel && iControlSauron && state.activeSide === 'Hero' && !state.pendingCombat && !state.pendingCombatOrPeril && !state.lastCombatSummary
