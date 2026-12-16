@@ -141,7 +141,7 @@
       "name": "Gollum is Captured",
       "starting": false,
       "influenceCost": 2,
-      "marker": "red",
+      "marker": "yellow",
       "advance": 2,
       "favorToCounter": 2,
       "affects": "sea-of-udun",
@@ -154,8 +154,7 @@
       "aiLocDifficulty": 3,
       "aiReqEase": 4,
       "aiEffectVal": 0,
-      "markerName": "Military",
-      "locationRegion": "red"
+      "markerName": "Ring"
     },
     {
       "id": "saruman-falls-to-corruption",

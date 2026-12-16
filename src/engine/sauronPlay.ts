@@ -8,8 +8,7 @@ import type { Catalog, GameState, LocationId, MinionId, Plot } from './types';
 import { clone, gameStage } from './mechanics';
 import { drawMonsterToken } from './ai';
 import { log } from './log';
-import { autoResolveTree, stepResolveTree, treeActor, treeActorIsHuman } from './encounter';
-import { applyPlotCard, drawShadow, takePlots, eyePlaceToken, eyeTrackYield, shadowWindow, type EyeTrack } from './sauronmech';
+import { applyPlotCard, resolveShadowOnHeroes, drawShadow, takePlots, eyePlaceToken, eyeTrackYield, shadowWindow, type EyeTrack } from './sauronmech';
 import { influenceAt, canPlaceInfluence, placeInfluenceAction, removeInfluenceAt, monsterPlaceable, placementTargets } from './influence';
 import { plotPlacement, plotPlacementOptions } from './plotReqs';
 
@@ -500,14 +499,7 @@ export function sauronPlayShadow(state: GameState, cat: Catalog, cardId: string,
   if (!target) return state;
   s.sauron.shadowHand = s.sauron.shadowHand.filter((x) => x !== cardId);
   s.sauron.shadowDiscard.push(cardId);
-  const actor = treeActor('shadow', cardId);
-  if (actor === 'sauron' && treeActorIsHuman(s, 'sauron')) {
-    stepResolveTree(s, cat, card.tree, {
-      sourceKind: 'shadow', cardId, source: `shadow ${card.name}`, heroId: target.id, actor,
-    });
-  } else {
-    autoResolveTree(s, cat, target.id, card.tree, `shadow ${card.name}`, actor);
-  }
+  resolveShadowOnHeroes(s, cat, cardId, target);
   s.shadowPlayedThisSauronTurn = true;
   log(s, 'sauron', 'Sauron', `plays shadow ${card.name} on ${target.id}`);
   return s;

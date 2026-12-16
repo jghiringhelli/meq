@@ -72,7 +72,9 @@ describe('mixed team engine pauses', () => {
     it(`Peril choice: the human hero pauses, the AI hero auto-resolves (humanSide ${side})`, () => {
       const m = mixed(side);
       perilAt(m.s, m.ai);
-      expect(m.s.pendingTree).toBeFalsy();
+      // The AI hero never pauses for himself; only a human Sauron's own pick (the Corruption card) can.
+      expect(m.s.pendingTree?.actor).not.toBe('hero');
+      if (side === 'Hero') expect(m.s.pendingTree).toBeFalsy();
       const m2 = mixed(side);
       perilAt(m2.s, m2.human);
       expect(m2.s.pendingTree?.actor).toBe('hero');

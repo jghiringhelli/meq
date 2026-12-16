@@ -8,7 +8,8 @@ import { describe, it, expect } from 'vitest';
 import { cat, freshGame } from './helpers';
 import { treeActor } from '../src/engine/encounter';
 import { playSpecificShadow, raiseShadowReaction } from '../src/engine/sauronmech';
-import { maybeDrawPeril } from '../src/engine/sauronmech';
+import { maybeDrawPeril, choosePeril } from '../src/engine/sauronmech';
+import { peekCorruption } from '../src/engine/corruption';
 import { sauronPlayShadow } from '../src/engine/sauronPlay';
 import { sauronResolveEvents } from '../src/engine/game';
 import { resolveShadowReaction, resolveTreeDecision, autoResolvePendingTree } from '../src/engine/game';
@@ -267,5 +268,27 @@ describe('the automa and AI-owned choices never pause', () => {
     raiseShadowReaction(s, cat, 'combat-start', { heroId }, false);
     const s2 = resolveShadowReaction(s, cat, DARK_PROMISES);
     expect(s2.pendingTree).toBeFalsy();
+  });
+
+  it('a human Sauron picks the Corruption card of Ill-met Company even when the hero is AI', () => {
+    const s = freshGame();
+    s.humanSide = 'Sauron';
+    s.sauronReactsAuto = false;
+    const heroId = s.heroes[0].id;
+    const loc = Object.keys(cat.locations).find((l) => cat.locations[l].kind !== 'haven')!;
+    s.sauron.locationInfluence = { [loc]: 99 };
+    s.sauron.perilDeck = ['peril-ill-met-company', 'peril-ill-met-company', 'peril-ill-met-company'];
+    s.sauron.perilDiscard = [];
+    const hero = s.heroes.find((h) => h.id === heroId)!;
+    hero.favor = 0; // cannot pay 2 favor: the AI hero takes the Corruption branch
+    maybeDrawPeril(s, cat, heroId, loc);
+    if (s.pendingPerilPick) Object.assign(s, choosePeril(s, cat, s.pendingPerilPick.applicable[0]));
+    expect(s.pendingTree?.actor).toBe('sauron');
+    expect(s.pendingTree?.cardActor).toBe('hero');
+    expect(s.pendingTree?.options.length).toBe(2);
+    const [first] = peekCorruption(s, 2);
+    const s2 = resolveTreeDecision(s, cat, 1);
+    expect(s2.pendingTree).toBeFalsy();
+    expect(s2.corruptionDiscard).toContain(first); // option 1 keeps the second card for the hero
   });
 });

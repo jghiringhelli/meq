@@ -75,3 +75,14 @@ describe('encounter card text', () => {
     expect(out.pendingEncounter?.locationId ?? 'fornost').toBe('fornost');
   });
 });
+
+describe('Move immediately and encounter', () => {
+  it('The Éored: the hero moves to Edoras and draws Encounter cards there', () => {
+    const { s, hero } = pend('enc-rohan-and-gondor-the-ored', [1]);
+    hero.favor = 3;
+    s.encounterDecks = { 'Rohan and Gondor': ['enc-rohan-and-gondor-the-ored', 'enc-rohan-and-gondor-the-ored', 'enc-rohan-and-gondor-the-ored'] };
+    const s2 = resolveEncounter(s, cat);
+    expect(s2.heroes[0].location).toBe('edoras');
+    expect(s2.pendingEncounter?.locationId).toBe('edoras');
+  });
+});

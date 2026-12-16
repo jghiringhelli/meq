@@ -81,9 +81,9 @@ function applyPeril(s: GameState, cat: Catalog, heroId: HeroId, loc: string, dra
     s.sauron.perilDiscard = [];
   }
   const actor = treeActor('peril', chosen);
-  if (treeActorIsHuman(s, actor, heroId)) {
-    // The affected hero is human: pause for his printed choice (e.g. Ill-met
-    // Company). The surrounding move flow yields on s.pendingTree and resumes.
+  if (treeActorIsHuman(s, actor, heroId) || treeActorIsHuman(s, 'sauron')) {
+    // The affected hero is human, or a human Sauron owes a printed pick (Ill-met
+    // Company's Corruption card, Undying Regret's placements): pause for it. The surrounding move flow yields on s.pendingTree and resumes.
     stepResolveTree(s, cat, peril.tree, {
       sourceKind: 'peril', cardId: chosen, source: `peril ${peril.name}`, heroId, actor,
     });
@@ -483,17 +483,11 @@ export function reactionCandidates(
   return cands;
 }
 
-/** Play one specific Shadow card `cid` on `target` for a reaction `window`:
- *  move it to the discard, resolve its effect tree, mark the once-per-hero-turn
- *  window spent, and apply the Elven Cloak pool drain. Used by both the automa
- *  (best card) and the interactive human (his chosen card). */
-export function playSpecificShadow(
-  s: GameState, cat: Catalog, cid: CardId, target: HeroState, window: ShadowWindow,
-  log?: Logger, opts?: { resumeCombat?: boolean },
-): void {
+/** Resolve a played Shadow card's tree on its target. A printed choice becomes interactive when its
+ *  deciding side is human (Sauron's own choices, or a hero-owned choice such as Dark Promises or Storms
+ *  of Mordor); otherwise it auto-resolves. "Each hero ..." cards then hit every other active hero too. */
+export function resolveShadowOnHeroes(s: GameState, cat: Catalog, cid: CardId, target: HeroState, resumeCombat?: boolean): void {
   const card = cat.shadow[cid];
-  s.sauron.shadowHand = s.sauron.shadowHand.filter((x) => x !== cid);
-  s.sauron.shadowDiscard.push(cid);
   const actor = treeActor('shadow', cid);
   // A printed choice becomes interactive when its deciding side is the human:
   // Sauron's own choices when a human plays the Eye, or a hero-owned choice like
@@ -502,7 +496,7 @@ export function playSpecificShadow(
   if (treeActorIsHuman(s, actor, target.id)) {
     stepResolveTree(s, cat, card.tree, {
       sourceKind: 'shadow', cardId: cid, source: `shadow ${card.name}`,
-      heroId: target.id, actor, resumeCombat: opts?.resumeCombat,
+      heroId: target.id, actor, resumeCombat: resumeCombat,
     });
   } else {
     autoResolveTree(s, cat, target.id, card.tree, `shadow ${card.name}`, actor);
@@ -517,6 +511,20 @@ export function playSpecificShadow(
       if (!s.pendingTree) drainEventTreeQueue(s, cat);
     }
   }
+}
+
+/** Play one specific Shadow card `cid` on `target` for a reaction `window`:
+ *  move it to the discard, resolve its effect tree, mark the once-per-hero-turn
+ *  window spent, and apply the Elven Cloak pool drain. Used by both the automa
+ *  (best card) and the interactive human (his chosen card). */
+export function playSpecificShadow(
+  s: GameState, cat: Catalog, cid: CardId, target: HeroState, window: ShadowWindow,
+  log?: Logger, opts?: { resumeCombat?: boolean },
+): void {
+  const card = cat.shadow[cid];
+  s.sauron.shadowHand = s.sauron.shadowHand.filter((x) => x !== cid);
+  s.sauron.shadowDiscard.push(cid);
+  resolveShadowOnHeroes(s, cat, cid, target, opts?.resumeCombat);
   s.shadowPlayedThisHeroTurn = true;
   // Elven Cloak: "After Sauron plays a Shadow card on your turn, discard 1
   // influence from the Shadow Pool."

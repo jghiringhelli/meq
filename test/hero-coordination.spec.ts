@@ -90,7 +90,7 @@ describe('hero AI plot priorities', () => {
     s.heroes[0].location = 'edoras';
     s.heroes[1].location = 'edoras';
     s.sauron.activePlots = [
-      { eventId: 'gollum-is-captured', location: 'edoras' } as any,
+      { eventId: 'orcs-in-the-mountains', location: 'edoras' } as any,
       { eventId: 'rise-of-the-uruk-hai', location: 'fornost' } as any,
     ];
     const t = coordinatedPlotTarget(s, cat, s.heroes[0], s.story.sauron);
@@ -153,7 +153,7 @@ describe('hero AI commitment', () => {
     s.heroes[0].favor = 3;
     s.heroes[1].favor = 0;
     s.sauron.activePlots = [
-      { eventId: 'gollum-is-captured', location: 'edoras' } as any,
+      { eventId: 'orcs-in-the-mountains', location: 'edoras' } as any,
       { eventId: 'a-promise-of-rings', location: 'fornost' } as any,
     ];
     const hero = s.heroes[0];

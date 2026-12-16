@@ -393,7 +393,9 @@ function runEncounterStep(s: GameState, cat: Catalog, heroId: HeroId): boolean {
       log(s, 'encounter-draw', heroId, `quest: ${cat.monsters[sub]?.name ?? sub} appears at ${hero.location} (combat instead of Encounter)`);
     }
     revealMonsters(s, [hero.location]); // the quest names the foe, so show its face (not a facedown token)
-    return true; // a foe is present — the turn continues into combat, not a whiff
+    // The combat REPLACES the Encounter step: open it now, not as a later Ambush.
+    Object.assign(s, beginCombat(s, cat, heroId, sub, hero.location));
+    return true;
   }
   const group = encounterGroupFor(cat, hero.location);
   if (!group) return false;
@@ -466,7 +468,7 @@ export function heroExplore(state: GameState, cat: Catalog, heroId: HeroId): Gam
   hero.encounterStepDone = true;
   s.explored[hero.location] = true; // record the visit (map memory; no longer gates re-exploring)
   runEncounterStep(s, cat, heroId); // resolve (or whiff) — either way the turn ends
-  hero.actionsRemaining = 0;
+  s.heroes.find((h) => h.id === heroId)!.actionsRemaining = 0;
   return s;
 }
 
