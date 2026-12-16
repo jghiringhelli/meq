@@ -852,7 +852,7 @@ export function resolveTreeDecision(state: GameState, cat: Catalog, optionIndex:
   s.pendingTree = null;
   const paused = stepResolveTree(s, cat, p.tree, {
     sourceKind: p.sourceKind, cardId: p.cardId, source: p.source,
-    heroId: p.heroId, actor: p.actor, resumeCombat: p.resumeCombat,
+    heroId: p.heroId, actor: p.cardActor ?? p.actor, resumeCombat: p.resumeCombat,
   }, [...p.decisions, optionIndex]);
   if (paused) return s;
   if (p.sourceKind === 'event') drainEventTreeQueue(s, cat);

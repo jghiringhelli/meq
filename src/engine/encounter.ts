@@ -1565,7 +1565,7 @@ export type TreeSource = 'encounter' | 'event' | 'peril' | 'shadow';
 
 // Cards whose PRINTED text hands the choice to the side that does not normally
 // control that source (the only such exceptions in the current card data).
-const TREE_HERO_OVERRIDE = new Set(['shadow-dark-promises', 'shadow-dark-promises-2']);
+const TREE_HERO_OVERRIDE = new Set(['shadow-dark-promises', 'shadow-dark-promises-2', 'shadow-storms-of-mordor', 'shadow-storms-of-mordor-2']);
 const TREE_SAURON_OVERRIDE = new Set(['peril-nine-for-mortal-men-doomed-to-die']);
 
 /** Who makes the decisions printed on a card: Sauron on the cards he controls
@@ -1622,21 +1622,22 @@ export interface TreeCtx {
 export function stepResolveTree(
   s: GameState, cat: Catalog, tree: EffTree, ctx: TreeCtx, decisions: number[] = [],
 ): boolean {
-  const human = treeActorIsHuman(s, ctx.actor, ctx.heroId);
   let dec = decisions;
   for (let guard = 0; guard < 64; guard++) {
     const plan = planEncounter(s, cat, ctx.heroId, tree, dec);
     if (plan.complete) { applyAtoms(s, cat, ctx.heroId, plan.atoms, ctx.source); return false; }
-    if (human) {
+    // A Sauron-may pick inside a hero-owned card (e.g. Undying Regret placements) is Sauron's own.
+    const decider = plan.pending!.by === 'sauron' ? 'sauron' : ctx.actor;
+    if (treeActorIsHuman(s, decider, ctx.heroId)) {
       s.pendingTree = {
         sourceKind: ctx.sourceKind, cardId: ctx.cardId, source: ctx.source,
-        heroId: ctx.heroId, actor: ctx.actor, resumeCombat: ctx.resumeCombat,
+        heroId: ctx.heroId, actor: decider, cardActor: ctx.actor, resumeCombat: ctx.resumeCombat,
         tree, decisions: dec, prompt: plan.pending!.prompt,
         options: plan.pending!.options.map((o) => ({ label: o.label, enabled: o.enabled })),
       };
       return true;
     }
-    dec = [...dec, bestDecision(s, cat, ctx.heroId, tree, dec, plan.pending!.options, ctx.actor, ctx.source)];
+    dec = [...dec, bestDecision(s, cat, ctx.heroId, tree, dec, plan.pending!.options, decider, ctx.source)];
   }
   const plan = planEncounter(s, cat, ctx.heroId, tree, dec);
   applyAtoms(s, cat, ctx.heroId, plan.atoms, ctx.source);

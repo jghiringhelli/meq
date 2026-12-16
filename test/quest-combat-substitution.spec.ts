@@ -10,10 +10,10 @@ import { describe, it, expect } from 'vitest';
 import { cat, toHeroActions } from './helpers';
 import { newGame } from '../src/engine/game';
 import { registerQuestCombat, locByName, questSubstituteMonster } from '../src/engine/quests';
-import { heroExplore, heroEngage, engageableMonsters, advance } from '../src/engine/game';
+import { heroExplore } from '../src/engine/game';
 
 describe('quest encounter-substitution combat', () => {
-  it('places a revealed foe on Explore and lets the hero fight it with 0 actions left', () => {
+  it('opens the quest combat inside the Explore (Encounter step) with 0 actions left', () => {
     let s = newGame(cat, 7, ['beravor', 'thalin']);
     s = toHeroActions(s);
     const hero = s.heroes.find((h) => h.id === 'beravor')!;
@@ -35,11 +35,9 @@ describe('quest encounter-substitution combat', () => {
     expect(h2.actionsRemaining).toBe(0);
     expect(s.map.monstersAt[loc]).toContain('mon-crebain');
     expect(s.map.revealedMonstersAt ?? []).toContain(loc);
-    expect(engageableMonsters(s, 'beravor')).toContain('mon-crebain');
-
-    // The critical assertion: engaging must NOT throw despite 0 actions left.
-    expect(() => heroEngage(s, cat, 'beravor', 'mon-crebain')).not.toThrow();
-    const s2 = heroEngage(s, cat, 'beravor', 'mon-crebain');
-    expect(s2.pendingCombat).toBeTruthy();
+    // The combat replaces the Encounter step: it opens right away, no Ambush fight needed.
+    expect(s.pendingCombat?.defender.refId).toBe('mon-crebain');
+    expect(s.pendingCombat?.locationId).toBe(loc);
+    expect(h2.encounterStepDone).toBe(true);
   });
 });

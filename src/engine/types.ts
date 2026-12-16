@@ -819,7 +819,10 @@ export interface GameState {
     cardId: string;
     source: string;
     heroId: HeroId;
+    /** Who decides THIS pending decision (Sauron's own picks inside a hero-owned card included). */
     actor: 'hero' | 'sauron';
+    /** The card's baseline decider, kept so a resume does not inherit a one-off Sauron pick. */
+    cardActor?: 'hero' | 'sauron';
     resumeCombat?: boolean;
     /** A peril paused mid-move owes the "enter non-Haven" Shadow window once the
      *  hero's decision completes (see resolveTreeDecision). */

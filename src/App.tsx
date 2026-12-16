@@ -32,6 +32,7 @@ import NewGameSetup from './play/NewGameSetup';
 import SauronPanel from './play/SauronPanel';
 import SauronSummary from './play/SauronSummary';
 import MissionPanel from './play/MissionPanel';
+import { evalMission } from './engine/missions';
 import TurnCycle from './play/TurnCycle';
 import { JoinScreen, NetPanel } from './play/NetPanel';
 import ArtLoader from './play/ArtLoader';
@@ -99,7 +100,7 @@ export default function App() {
   // toggle acts as a bulk collapse/expand while each chip stays individually
   // clickable to peek at just that one thing.
   const [panelOpen, setPanelOpen] = useState<Record<string, boolean>>({});
-  const isPanelOpen = (key: string) => panelOpen[key] ?? ((key === 'mission' || key === 'net' || key === 'heroesIntel' || key === 'sauronHand') && !focusMap);
+  const isPanelOpen = (key: string) => panelOpen[key] ?? ((key === 'mission' || key === 'sauronMission' || key === 'net' || key === 'heroesIntel' || key === 'sauronHand') && !focusMap);
   const togglePanel = (key: string) => setPanelOpen((m) => ({ ...m, [key]: !isPanelOpen(key) }));
   const toggleFocusMap = () => { setFocusMap((v) => !v); setPanelOpen({}); };
   const heroRng = useRef(mulberry32(0));
@@ -802,6 +803,7 @@ export default function App() {
   const plotsSummary = (state.sauron.activePlots ?? []).length
     ? (state.sauron.activePlots ?? []).map((pm) => cat.plots.find((p) => p.id === pm.eventId)?.name ?? pm.eventId).join(', ')
     : 'none active';
+  const sauronMissionCard = state.secretSauronMission ? cat.sauronMissions[state.secretSauronMission] : undefined;
   const missionSummary = seesHeroMission && state.secretHeroMission
     ? cat.heroMissions[state.secretHeroMission]?.name ?? '???' : '???';
   const sauronLastSummary = (() => {
@@ -959,6 +961,18 @@ export default function App() {
             {seesHeroMission && (
               <Collapsible id="mission" icon="🎯" label="Mission" summary={missionSummary} open={isPanelOpen('mission')} onToggle={togglePanel}>
                 <MissionPanel state={state} cat={cat} />
+              </Collapsible>
+            )}
+            {iControlSauron && sauronMissionCard && (
+              <Collapsible id="sauronMission" icon="🎯" label="Mission" summary={sauronMissionCard.name} open={isPanelOpen('sauronMission')} onToggle={togglePanel}>
+                <div className="mission-panel" data-testid="sauron-mission">
+                  <h3>Your secret mission</h3>
+                  <div className="mission-card">
+                    <strong>{sauronMissionCard.name}</strong>
+                    <p>{sauronMissionCard.text}</p>
+                    <p className="muted">{evalMission(sauronMissionCard.condition, state, cat) ? '✓ fulfilled right now' : '○ not fulfilled yet'}</p>
+                  </div>
+                </div>
               </Collapsible>
             )}
             {seesHeroMission && (

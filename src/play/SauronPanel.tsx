@@ -324,7 +324,7 @@ export default function SauronPanel({ state, cat, dispatch, moveFigureSel, onSel
               <div className="sauron-picker">
                 {playableShadow(s, cat).map((cid) => (
                   <button key={cid} onClick={() => {
-                    if (s.heroes.filter((h) => h.status === 'active').length > 1) setShadowPick(shadowPick === cid ? null : cid);
+                    if (s.heroes.filter((h) => h.status === 'active').length > 1 && !/^each hero\b/i.test(cat.shadow[cid]?.effect ?? '')) setShadowPick(shadowPick === cid ? null : cid);
                     else apply({ t: 'sauronPlayShadow', cardId: cid });
                   }}>
                     {cat.shadow[cid]?.name ?? cid}
