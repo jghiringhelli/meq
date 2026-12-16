@@ -299,3 +299,13 @@ describe('round 2: combat decks and Hill of Sorcery', () => {
     expect(s.sauron.plotHand.length).toBe(0);
   });
 });
+
+describe('plot marker data', () => {
+  it('every plot has a marker whose colour matches its named marker (yellow Ring, red Military, black Corruption)', () => {
+    const names: Record<string, string> = { yellow: 'Ring', red: 'Military', black: 'Corruption' };
+    for (const p of cat.plots as any[]) {
+      expect(names[p.marker], p.id).toBe(p.markerName);
+    }
+    expect((cat.plots as any[]).find((p) => p.id === 'gollum-is-captured').marker).toBe('yellow');
+  });
+});
