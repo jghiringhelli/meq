@@ -93,14 +93,17 @@ describe('Encounter step is the last step of the turn', () => {
     const { endHeroActions, heroMove } = await import('../src/engine/phases');
     const { legalMoves } = await import('../src/engine/mechanics');
     const s0 = toHeroActions(freshGame());
-    const hero = s0.heroes[s0.activeHeroIndex];
-    expect(hero.actionsRemaining).toBeGreaterThan(0);
+    const h0 = s0.heroes[s0.activeHeroIndex];
+    const decks: Record<string, string[]> = {};
+    for (const e of Object.values(cat.encounters)) (decks[e.regionGroup] ||= []).push(e.id);
+    s0.encounterDecks = decks;
+    expect(h0.actionsRemaining).toBeGreaterThan(0);
     const s = endHeroActions(s0, cat);
-    if (s.pendingEncounter) {
-      const h = s.heroes[s.activeHeroIndex];
-      expect(h.actionsRemaining).toBe(0);
-      const mv = legalMoves(cat, h)[0];
-      if (mv) expect(() => heroMove(s, cat, h.id, mv.to)).toThrow(/no actions left/);
-    }
+    expect(s.pendingEncounter).toBeTruthy();
+    const h = s.heroes[s.activeHeroIndex];
+    expect(h.actionsRemaining).toBe(0);
+    const mv = legalMoves(cat, h)[0];
+    expect(mv).toBeTruthy();
+    expect(() => heroMove(s, cat, h.id, mv.to)).toThrow(/no actions left/);
   });
 });

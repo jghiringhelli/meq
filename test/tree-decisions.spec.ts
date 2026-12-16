@@ -292,3 +292,23 @@ describe('the automa and AI-owned choices never pause', () => {
     expect(s2.corruptionDiscard).toContain(first); // option 1 keeps the second card for the hero
   });
 });
+
+describe('Undying Regret with an AI hero', () => {
+  it('a human Sauron places the influence and the monster himself', () => {
+    const s = freshGame();
+    s.humanSide = 'Sauron';
+    s.sauronReactsAuto = false;
+    const heroId = s.heroes[0].id;
+    const loc = Object.keys(cat.locations).find((l) => cat.locations[l].kind !== 'haven' && cat.locations[l].regionId === 'mist-mountains-and-mirkwood')!;
+    s.sauron.locationInfluence = { [loc]: 99 };
+    s.sauron.perilDeck = Array(3).fill('peril-undying-regret');
+    s.sauron.perilDiscard = [];
+    maybeDrawPeril(s, cat, heroId, loc);
+    if (s.pendingPerilPick) Object.assign(s, choosePeril(s, cat, s.pendingPerilPick.applicable[0]));
+    expect(s.pendingTree?.actor).toBe('sauron');
+    expect(s.pendingTree?.cardActor).toBe('hero');
+    expect(s.pendingTree?.options.map((o) => o.label)).not.toContain(cat.locations[s.heroes[0].location]?.name);
+    const s2 = autoResolvePendingTree(s, cat);
+    expect(s2.pendingTree).toBeFalsy();
+  });
+});

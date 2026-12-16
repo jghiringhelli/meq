@@ -14,6 +14,8 @@ test('playing Sauron: choose starting hand, then step through the heroes', async
 
   // 1. Influence placement first, then approve.
   await expect(page.getByText(/influence left to place/).first()).toBeVisible();
+  // Sauron's own secret mission has a dedicated, open panel.
+  await expect(page.getByTestId('sauron-mission')).toBeVisible();
   // The floating Sauron panel can cover map nodes; minimize it while placing on the map.
   await page.locator('.sauron-float-toggle').click();
   const placeSpot = () => page.locator('svg circle:has(title)').filter({ has: page.locator('title', { hasText: /Place influence at/ }) }).first();
