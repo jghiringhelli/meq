@@ -200,6 +200,7 @@ export default function HeroPanel({ state, cat, active, engageable, canExplore, 
               <div className="card-name">{c.name}</div>
               <div className="card-line">{c.type} · A{c.attack}/D{c.defense}</div>
               <div className="card-terrain">{c.terrain || '—'}</div>
+              {c.ability && <div className="card-ability">{c.ability}</div>}
             </div>
           );
         })}
