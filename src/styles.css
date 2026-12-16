@@ -248,8 +248,9 @@ button.ghost:hover { opacity: 1; background: #3a2f22; }
 .deck-pop-head { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.8rem; border-bottom: 1px solid #3a2f22; color: var(--accent); }
 .deck-pop-close { background: none; border: none; color: var(--ink); font-size: 1rem; }
 .deck-pop-list { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.8rem; overflow-y: auto; }
-.deck-pop-card { display: flex; flex-direction: column; align-items: center; width: 92px; padding: 0.3rem; background: #221b12; border: 1px solid #3a2f22; border-radius: 4px; text-align: center; }
-.deck-pop-card img { width: 78px; height: 78px; object-fit: cover; border-radius: 3px; }
+.deck-pop-card { display: flex; flex-direction: column; align-items: center; width: 132px; padding: 0.3rem; background: #221b12; border: 1px solid #3a2f22; border-radius: 4px; text-align: center; }
+.deck-pop-card img { width: 100%; height: auto; border-radius: 3px; }
+.deck-pop-text { font-size: 0.6rem; color: #cfc3a6; text-align: left; margin-top: 0.15rem; }
 .deck-pop-name { font-size: 0.66rem; color: var(--ink); margin-top: 0.2rem; }
 .deck-pop-sub { font-size: 0.6rem; color: #a89a7c; }
 
@@ -286,7 +287,7 @@ button.ghost:hover { opacity: 1; background: #3a2f22; }
 .ref-pop-list { flex: 1 1 55%; overflow-y: auto; padding: 0.4rem; display: flex; flex-direction: column; gap: 0.2rem; }
 .ref-row { display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.4rem; background: transparent; border: 1px solid transparent; border-radius: 4px; text-align: left; width: 100%; cursor: pointer; color: var(--ink); }
 .ref-row:hover, .ref-row.hover { background: #221b12; border-color: #3a2f22; }
-.ref-row-thumb { width: 40px; height: 40px; object-fit: cover; border-radius: 3px; flex: 0 0 auto; }
+.ref-row-thumb { width: 40px; height: auto; max-height: 64px; object-fit: contain; border-radius: 3px; flex: 0 0 auto; align-self: flex-start; }
 .ref-row-thumb--blank { display: flex; align-items: center; justify-content: center; background: #33291b; color: var(--accent); font-weight: 700; }
 .ref-row-text { display: flex; flex-direction: column; min-width: 0; }
 .ref-row-name { font-size: 0.8rem; color: var(--ink); }
@@ -397,7 +398,7 @@ button.ghost:hover { opacity: 1; background: #3a2f22; }
 .res-chip b { color: #f0e2c0; margin-left: 3px; }
 .hero-stats-legend { font-size: 11px; color: #a89a7c; margin-bottom: 2px; }
 .hand { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.card { width: 92px; background: #22190f; border: 1px solid #6b5a3a; border-left-width: 5px; border-radius: 4px; padding: 0.35rem; font-size: 0.72rem; }
+.card { width: 124px; background: #22190f; border: 1px solid #6b5a3a; border-left-width: 5px; border-radius: 4px; padding: 0.35rem; font-size: 0.72rem; }
 .card .card-name { color: var(--accent); font-weight: bold; }
 .card .card-terrain { color: #a89a7c; text-transform: capitalize; }
 .terrain-woods { border-left-color: #4a7c3f; }
@@ -709,7 +710,8 @@ button.primary:disabled { transform: none; }
 .quest-chip.quest-locked { opacity: .7; }
 .quest-chip strong { color: #e0c088; }
 .ally-chip, .item-chip { font-size: 12px; background: #23303f; border: 1px solid #3d5163; border-radius: 10px; padding: 1px 8px; }
-.card-art { display: block; width: 100%; height: 58px; object-fit: cover; border-radius: 4px 4px 0 0; }
+.card-art { display: block; width: 100%; height: auto; border-radius: 4px; background: #0c0805; } /* whole card, natural aspect */
+.card .card-ability { color: #cfc3a6; font-size: 0.66rem; line-height: 1.25; margin-top: 0.2rem; }
 .foe-art { display: block; width: 90px; height: 120px; object-fit: cover; border-radius: 6px; border: 2px solid #1a0d08; margin-bottom: 4px; }
 .cc-art { display: block; width: 100%; height: 70px; object-fit: cover; border-radius: 4px; }
 .combat-board { background-size: cover; background-position: center; }

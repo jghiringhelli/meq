@@ -95,6 +95,7 @@ export default function DeckBar({ state, cat }: { state: GameState; cat: Catalog
                   {c.img && <img src={c.img} alt={c.name} />}
                   <span className="deck-pop-name">{c.name}</span>
                   {c.sub && <span className="deck-pop-sub">{c.sub}</span>}
+                  {c.text && <span className="deck-pop-text">{c.text}</span>}
                 </button>
               ))}
             </div>

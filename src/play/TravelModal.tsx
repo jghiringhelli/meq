@@ -78,6 +78,7 @@ export default function TravelModal({ cat, hero, to, onConfirm, onCancel }: Prop
                 <div className="card-name">{c?.name ?? cid}</div>
                 <div className="card-line">{c ? `${c.type} · A${c.attack}/D${c.defense}` : ''}</div>
                 <div className="card-terrain">{c?.terrain || '—'}</div>
+                {c?.ability && <div className="card-ability">{c.ability}</div>}
               </div>
             );
           })}
