@@ -637,6 +637,7 @@ export function endHeroActions(state: GameState, cat: Catalog): GameState {
   // endHeroActions again (encounterStepDone guards against repeating the draw).
   if (hero.status === 'active' && !hero.encounterStepDone) {
     hero.encounterStepDone = true;
+    hero.actionsRemaining = 0; // the Encounter step is the last step: no Travel/Rest after it
     const wisdom = statValue(s, cat, hero.id, 'wisdom');
     if (!isPerilous(s, cat, hero.location, wisdom) && hero.perilousHere !== hero.location
         && !havenLockedByPlot(s, hero.location)) {
