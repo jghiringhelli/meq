@@ -38,9 +38,9 @@ export default function AboutTutorial() {
                 <li><strong>Travel</strong> — reachable locations glow gold. Click one; a window
                   lets you pick which card(s) pay for the path (one matching-terrain card, or a
                   number of any cards).</li>
-                <li><strong>Explore</strong> — run the location's Encounter step (draw 3, resolve
-                  the one that applies) for rewards like favor, training or items.</li>
-                <li><strong>Rest</strong> — only in a <em>Haven</em>: heal and cleanse Corruption
+                <li><strong>Encounter</strong> — go straight to the Encounter step (draw 3, resolve
+                  the lowest-priority one that applies) for rewards like favor, training or items.</li>
+                <li><strong>Rest</strong> — heal in a <em>Haven</em>, and discard a Corruption card by paying its favor cost
                   (for favor).</li>
                 <li><strong>Engage</strong> a monster blocking your way; <strong>Counter a Plot</strong>
                   {' '}by spending favor where a plot sits; <strong>Consult</strong> a character or
@@ -48,7 +48,7 @@ export default function AboutTutorial() {
                   the same location.</li>
               </ul>
             </li>
-            <li><strong>End</strong> — your turn ends with the Encounter step if you didn't Explore.</li>
+            <li><strong>End</strong> — your turn ends with the Encounter step if you didn't press Encounter.</li>
           </ol>
 
           <h3>What experienced hero players do</h3>
@@ -57,7 +57,7 @@ export default function AboutTutorial() {
               Bank it, and break plots with pooled favor at the last safe moment.</li>
             <li><strong>End your turn in a Haven</strong> when you can, so Sauron can't steal your
               favor and you're safe from Shadow cards and Peril.</li>
-            <li><strong>Cleanse Corruption</strong> in Havens — each card you carry is an ongoing
+            <li><strong>Cleanse Corruption</strong> during your Rest step — each card you carry is an ongoing
               penalty.</li>
             <li><strong>Cooperate</strong> — split up to cover several plots, then converge to pool
               favor for a break none of you could afford alone.</li>

@@ -9,7 +9,7 @@
 import type { Catalog, GameState } from './types';
 import { ambushPending, legalMoves } from './mechanics';
 import {
-  favorHere, charactersHere, canDiscardPlot, plotCounterCost, canCleanse,
+  favorHere, charactersHere, canDiscardPlot, plotCounterCost, 
   canCompleteQuest,
 } from './economy';
 
@@ -37,7 +37,6 @@ export function pendingHeroTasks(state: GameState, cat: Catalog): string[] {
       tasks.push(`Break the plot here (${plotCounterCost(state, cat, hero.id) ?? 2} favor)`);
     }
     if (canCompleteQuest(state, cat, hero.id)) tasks.push('Complete a quest here');
-    if (canCleanse(state, cat, hero.id)) tasks.push('Cleanse corruption');
 
     // Exposure: ending the turn holding cards outside a haven leaves them open
     // to Sauron. Faithful play ends in a haven or spends the hand travelling —

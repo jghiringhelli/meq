@@ -147,7 +147,7 @@ async function step(page: Page, allowMove: boolean): Promise<string> {
   if (r) return r;
   r = await clickFirst(page.locator('.actions').getByRole('button', { name: 'Complete quest' }), 'quest');
   if (r) return r;
-  r = await clickFirst(page.locator('.actions').getByRole('button', { name: 'Explore' }), 'explore');
+  r = await clickFirst(page.locator('.actions').getByRole('button', { name: 'Encounter' }), 'explore');
   if (r) return r;
   const moveTarget = page.locator('g.node.target');
   if (allowMove && await moveTarget.first().isVisible().catch(() => false)) {

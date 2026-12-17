@@ -86,10 +86,10 @@ test('hero game from the UI with screenshots', async ({ page }) => {
       await snap('arrows-before-move', { focus: '[data-testid=board]' });
       await page.locator('.move-arrow').last().dispatchEvent('click');
       moves++;
-    } else if (await vis(page, '.actions button:has-text("Explore")') && exploresDone < 3) {
+    } else if (await vis(page, '.actions button:has-text("Encounter")') && exploresDone < 3) {
       sig = 'explore'; exploresDone++;
       await snap('before-explore', { focus: '.hero-step-panel, .actions' });
-      await clickF(page.locator('.actions').getByRole('button', { name: 'Explore' }));
+      await clickF(page.locator('.actions').getByRole('button', { name: 'Encounter' }));
     } else if (await vis(page, 'button:has-text("End turn")')) {
       sig = 'end-turn'; turnsEnded++;
       await snap('before-end-turn', { focus: '.hero-step-panel, .actions' });

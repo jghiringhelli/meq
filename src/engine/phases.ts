@@ -10,7 +10,7 @@ import { drawFromLifePool, restHero, healHero, prepareHeroForFinale } from './he
 import { log } from './log';
 import { shuffle } from './rng';
 import { applyOps } from './noncombat';
-import { planEncounter, applyAtoms, autoResolveTree, treeActorIsHuman, statValue, revealMonsters, drainEventTreeQueue, type PlanResult } from './encounter';
+import { planEncounter, applyAtoms, autoResolveTree, treeActorIsHuman, statValue, revealMonsters, drainEventTreeQueue, stepResolveTree, type PlanResult } from './encounter';
 import { heroIsHuman } from './control';
 import { eyePlaceInfluenceOnce, eyeSpawnMonsterOnce, discardMonsterTokens } from './ai';
 import { evalMission, minionsInPlay } from './missions';
@@ -234,18 +234,20 @@ export function heroRest(state: GameState, cat: Catalog, heroId: HeroId, opts?: 
   }
   // Errata: in a Haven a hero may rest (and heal) even if a minion is present.
   const canRest = loc?.kind !== 'stronghold' && (foesHere === 0 || inHaven);
-  if (canRest) restHero(s, hero);
-  if (inHaven) {
-    healHero(s, hero);
-    // Rest cleanse (rulebook p.26): discard one held Corruption card by paying
-    // its printed favor cost. Falls back to the flat legacy cost if the hero
-    // carries a numeric-only corruption value with no backing cards.
+  if (canRest) {
+    restHero(s, hero);
+    // Rest cleanse (rulebook p.26): any legal Rest may discard one held Corruption
+    // card by paying its printed favor cost (this is the ONLY way to cleanse).
+    // Falls back to the flat legacy cost for a numeric-only corruption value.
     if (hero.corruptionCards?.length) {
       const removed = cleanseAtRest(s, cat, heroId);
       if (removed) log(s, 'hero-cleanse', heroId, `rest: cleansed ${cat.corruption[removed]?.name ?? removed} (favor ${hero.favor})`);
     } else if (hero.corruption > 0 && hero.favor > 0) {
       hero.corruption -= 1; hero.favor -= 1;
     }
+  }
+  if (inHaven) {
+    healHero(s, hero);
   } else if (hero.id === 'beravor' && loc?.kind !== 'stronghold' && foesHere === 0) {
     // Survivalist (hero sheet): when Beravor rests in a non-Haven location she
     // may heal OR receive training — it is always her choice, even when wounded
@@ -477,7 +479,8 @@ export function heroExplore(state: GameState, cat: Catalog, heroId: HeroId): Gam
 function resolveEventQuest(s: GameState, cat: Catalog, heroId: HeroId, e: EventCard): void {
   if (e.tree && (e.tree as any).k && (e.tree as any).k !== 'none') {
     if (treeActorIsHuman(s, 'hero', heroId)) {
-      drainEventTreeQueue(s, cat);
+      // The exploring hero makes the card's printed choices (e.g. Cirdan's optional move).
+      stepResolveTree(s, cat, e.tree, { sourceKind: 'event', cardId: e.id, source: `event ${e.name}`, heroId, actor: 'hero' });
     } else {
       autoResolveTree(s, cat, heroId, e.tree, `event ${e.name}`, 'hero');
     }
@@ -533,13 +536,13 @@ export function chooseEncounter(state: GameState, cat: Catalog, optionIndex: num
 
 /** UI reveal gate: the player has read the (up to 3) drawn Encounter cards and
  *  confirms which applicable card resolves. Defaults to the auto-selected
- *  lowest-priority card; when several cards apply the player may pass the chosen
- *  `cardId`. Marks the tray revealed so resolution can proceed. */
-export function revealEncounter(state: GameState, _cat: Catalog, cardId?: CardId): GameState {
+ *  lowest-priority card; when several cards apply the player has NO choice (rulebook
+ *  p.24: resolve the applicable card with the lowest priority number), so any passed
+ *  `cardId` is ignored. Marks the tray revealed so resolution can proceed. */
+export function revealEncounter(state: GameState, _cat: Catalog, _cardId?: CardId): GameState {
   const s = clone(state);
   const pe = s.pendingEncounter;
   if (!pe) return s;
-  if (cardId && (pe.applicable ?? []).includes(cardId)) pe.cardId = cardId;
   pe.revealed = true;
   return s;
 }

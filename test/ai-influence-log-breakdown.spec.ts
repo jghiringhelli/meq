@@ -12,6 +12,7 @@ describe('Sauron AI Place Influence logs every board placement', () => {
   it('logs one line per placed token, not just the first', () => {
     let s = freshGame();
     s.phase = 'SauronMinions';
+    s.sauron.activePlots = []; // the seed's starting plot sits on the board now; keep the scoring scenario plot-free
     // Bias the AI's track scoring toward "influence": push story progress into
     // the 0.5–2/3 band (draw score drops to 34, influence stays at 56) and
     // ensure the Shadow hand already has cards (so draw's "hand<2" bonus is off).

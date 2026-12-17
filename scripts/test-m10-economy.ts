@@ -4,7 +4,7 @@
 import { loadCatalog } from '../src/data/loadAssets';
 import {
   newGame, heroDarkPath, heroRetrieveFavor, heroConsultCharacter,
-  heroCompleteQuest, heroDiscardPlot, heroTradeFavor, heroCleanseCorruption,
+  heroCompleteQuest, heroDiscardPlot, heroTradeFavor,
   favorHere, charactersHere,
 } from '../src/engine/game';
 import type { GameState } from '../src/engine/types';
@@ -114,18 +114,6 @@ function ready(): GameState {
   a.favor = 3;
   const s1 = heroTradeFavor(s, cat, a.id, b.id, 2);
   assert(s1.heroes[0].favor === 1 && s1.heroes[1].favor === b.favor + 2, 'trade moves favor to the co-located hero');
-}
-
-// --- cleanse corruption at a haven paying favor ---
-{
-  const s = ready();
-  const id = s.heroes[0].id;
-  const haven = Object.values(cat.locations).find((l) => l.kind === 'haven')!;
-  s.heroes[0].location = haven.id;
-  s.heroes[0].favor = 3;
-  s.heroes[0].corruption = 2;
-  const s1 = heroCleanseCorruption(s, cat, id);
-  assert(s1.heroes[0].corruption === 1 && s1.heroes[0].favor === 1, 'cleanse removes 1 corruption for 2 favor');
 }
 
 console.log(failures === 0 ? '\nM10 hero-economy: PASS' : `\nM10 hero-economy: FAIL (${failures})`);

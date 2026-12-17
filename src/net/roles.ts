@@ -58,7 +58,6 @@ export function actionRole(state: GameState, action: Action, cat?: Catalog): Rol
     case 'consult':
     case 'completeQuest':
     case 'discardPlot':
-    case 'cleanse':
     case 'tradeFavor':
     case 'tradeItem':
     case 'tradeQuest':

@@ -15,7 +15,6 @@ export interface EconActions {
   plotHere: boolean;
   canDiscardPlot: boolean;
   plotCost?: number;
-  canCleanse: boolean;
   canQuest: boolean;
   tradeTargets: string[];
   canSurvey: boolean;
@@ -26,7 +25,6 @@ export interface EconActions {
   onConsult: (c: string, choice: 'favor' | 'ability') => void;
   onQuest: () => void;
   onDiscardPlot: () => void;
-  onCleanse: () => void;
   onTradeFavor: (from: string, to: string, n: number) => void;
   onTradeItem: (from: string, to: string, item: string) => void;
   onTradeQuest: (from: string, to: string, cardId: string) => void;
@@ -214,7 +212,7 @@ export default function HeroPanel({ state, cat, active, engageable, canExplore, 
             </button>
           ))}
           <button onClick={onExplore} disabled={!canExplore || noAct}
-            title={noAct ? noActReason : !canExplore ? 'Nothing to explore here (no Encounter deck for this location, or already explored this turn)' : 'Draw Encounter cards from this location'}>Explore</button>
+            title={noAct ? noActReason : !canExplore ? 'No Encounter to draw here (no Encounter deck for this location, or the Encounter step already ran this turn)' : 'Go to the Encounter step now: draw Encounter cards for this location (ends your turn)'}>Encounter</button>
           <button onClick={() => { if (confirmRest) { setConfirmRest(false); onRest(); } else setConfirmRest(true); }}
             onBlur={() => setConfirmRest(false)} disabled={noAct || !canRestNow}
             className={confirmRest ? 'confirm-rest' : undefined}
@@ -248,7 +246,6 @@ export default function HeroPanel({ state, cat, active, engageable, canExplore, 
               Destroy plot ({econ.plotCost ?? 2} ✦)
             </button>
           )}
-          {econ.canCleanse && <button onClick={econ.onCleanse} disabled={noAct} title={noAct ? noActReason : 'Spend 2 favor to discard a Corruption card'}>Cleanse (2 ✦)</button>}
           {econ.tradeTargets.length > 0 && <TradeBox state={state} cat={cat} econ={econ} />}
           <button className="primary" onClick={onEndTurn}>End turn</button>
         </div>
