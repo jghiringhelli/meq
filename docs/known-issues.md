@@ -49,3 +49,12 @@ Most items from the pre-launch audit are fixed (token discard and refill, event 
 - Fixed: the Explore button/quick button are now labelled Encounter (Explore is part of Travel; the Encounter step is separate).
 - Fixed: the Monsters in the East starting plot is placed at the Sea of Udun (counterable, shown on the locator).
 - Known: Rest auto-picks which Corruption card to discard (cheapest affordable) instead of asking a human.
+
+## Beta feedback pass 4
+
+- Rest cleanse: a human hero now chooses which Corruption card to discard (or none); the AI still auto-picks the cheapest.
+- His Arm Has Grown Long is no longer offered where Peril was already faced / the spot is already perilous.
+- Nine for Mortal Men: failing to defeat the commanded minion no longer ends the hero's turn.
+- Corruption choices (Sauron picking one of two, hero Rest cleanse) now show each card's effect and cost.
+- Hero AI with an empty hand now spends Preparation agility on drawing cards.
+- Not reproduced / need a log: #5 (move into a monster location without combat; if Sauron chose Peril the foe stays and ambushes next turn, which is by the rules), #6 (AI skipped a consult), #7 (Anticipate played by the foe works in the engine; the hero's faceup card is only shown in Sauron's prompt).

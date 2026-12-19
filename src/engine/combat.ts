@@ -734,7 +734,7 @@ function endCombat(s: GameState, cat: Catalog, result: 'attacker' | 'defender' |
     // Ambush (fought before any move this turn) does not end the turn. Retreat
     // (escape) continues the turn per errata, so only a standoff ends it.
     // Thálin's ability: his turn never ends from failing to defeat a foe.
-    if (result === 'standoff' && hero.hasMovedThisTurn && hero.id !== 'thalin') {
+    if (result === 'standoff' && hero.hasMovedThisTurn && hero.id !== 'thalin' && !hero.keepTurnOnFoeFail) {
       hero.actionsRemaining = 0;
       log(s, 'combat', hero.id, `did not defeat ${pc.defender.name} during Travel — turn ends`);
     }

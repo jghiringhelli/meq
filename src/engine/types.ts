@@ -421,6 +421,8 @@ export interface HeroState {
   /** A foe the hero MUST fight before travelling (Flocks of Crebain's forceCombat);
    *  it overrides skipAmbush, which only waives the normal Ambush step. */
   forcedFoe?: string;
+  /** Nine for Mortal Men: failing to defeat the commanded minion does not end this turn. */
+  keepTurnOnFoeFail?: boolean;
   /** Locations this hero left since his last non-travel action this turn. The AI never
    *  steps back onto one (a loop with nothing done in between). */
   travelPath?: string[];

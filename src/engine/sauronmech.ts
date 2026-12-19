@@ -476,6 +476,10 @@ export function reactionCandidates(
     // for the fights that matter — don't blow a pool-6+ combat card on a trivial
     // monster skirmish; hold it for a minion battle.
     if (window === 'combat-start' && !ctx.isMinionCombat && num(c.poolRequirement) >= 6) return false;
+    // His Arm Has Grown Long: moot where Peril was already faced / the spot is already perilous.
+    if (window === 'enter-nonhaven' && JSON.stringify(c.tree).includes('forcePeril')
+      && (target.perilousHere === target.location || target.perilResolvedAt?.includes(target.location)
+        || isPerilous(s, cat, target.location, statValue(s, cat, target.id, 'wisdom')))) return false;
     if (window === 'hero-turn' && t.includes('not in a haven') && cat.locations[target.location]?.kind === 'haven') return false;
     return true;
   });

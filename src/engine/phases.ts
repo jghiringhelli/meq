@@ -238,14 +238,50 @@ export function heroRest(state: GameState, cat: Catalog, heroId: HeroId, opts?: 
     restHero(s, hero);
     // Rest cleanse (rulebook p.26): any legal Rest may discard one held Corruption
     // card by paying its printed favor cost (this is the ONLY way to cleanse).
-    // Falls back to the flat legacy cost for a numeric-only corruption value.
     if (hero.corruptionCards?.length) {
+      const affordable = hero.corruptionCards.filter((id) => hero.favor >= corruptionCost(cat, id));
+      if (heroIsHuman(s, heroId) && affordable.length) {
+        // A human chooses which card to discard (or none); the Rest resumes afterwards.
+        requestChoice(s, {
+          id: `rest-cleanse-${heroId}-${opts?.beravorTrain ? 1 : 0}`, seat: hero.seat, kind: 'rest-cleanse',
+          prompt: 'Rest: you may discard one Corruption card by paying its favor cost. Which one?',
+          options: [
+            ...[...new Set(affordable)].map((id) => ({ id, label: `${cat.corruption[id]?.name ?? id} — ${cat.corruption[id]?.ability ?? ''} (cost ${corruptionCost(cat, id)} favor)` })),
+            { id: 'keep', label: 'Keep all my Corruption cards' },
+          ],
+        });
+        return s;
+      }
       const removed = cleanseAtRest(s, cat, heroId);
       if (removed) log(s, 'hero-cleanse', heroId, `rest: cleansed ${cat.corruption[removed]?.name ?? removed} (favor ${hero.favor})`);
     } else if (hero.corruption > 0 && hero.favor > 0) {
       hero.corruption -= 1; hero.favor -= 1;
     }
   }
+  return finishRest(s, cat, heroId, canRest, opts);
+}
+
+function corruptionCost(cat: Catalog, id: string): number {
+  return parseInt(cat.corruption[id]?.cost ?? '0', 10) || 0;
+}
+
+/** Answer the Rest cleanse prompt, then finish the Rest (heal, training, marker). */
+export function resolveRestCleanse(state: GameState, cat: Catalog, choiceId: string, optionId: string): GameState {
+  const s = clone(state);
+  const [, , heroId, train] = choiceId.split('-');
+  const hero = s.heroes.find((h) => h.id === heroId)!;
+  if (optionId !== 'keep') {
+    const removed = cleanseAtRest(s, cat, heroId as HeroId, optionId);
+    if (removed) log(s, 'hero-cleanse', heroId, `rest: cleansed ${cat.corruption[removed]?.name ?? removed} (favor ${hero.favor})`);
+  }
+  return finishRest(s, cat, heroId as HeroId, true, { beravorTrain: train === '1' });
+}
+
+function finishRest(s: GameState, cat: Catalog, heroId: HeroId, canRest: boolean, opts?: { beravorTrain?: boolean }): GameState {
+  const hero = s.heroes.find((h) => h.id === heroId)!;
+  const loc = cat.locations[hero.location];
+  const foesHere = (s.map.monstersAt[hero.location]?.length ?? 0) + (s.map.minionsAt?.[hero.location]?.length ?? 0);
+  const inHaven = loc?.kind === 'haven';
   if (inHaven) {
     healHero(s, hero);
   } else if (hero.id === 'beravor' && loc?.kind !== 'stronghold' && foesHere === 0) {
@@ -717,6 +753,7 @@ function runHeroRefresh(s: GameState, cat: Catalog): GameState {
     hero.skipAmbush = false;
     hero.ambushFoughtAt = undefined;
     hero.forcedFoe = undefined;
+    hero.keepTurnOnFoeFail = false;
     hero.travelPath = [];
     hero.perilResolvedAt = [];
     hero.perilousHere = undefined;
