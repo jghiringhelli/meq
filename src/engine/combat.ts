@@ -230,7 +230,12 @@ function queueCombatChoice(s: GameState, cat: Catalog): GameState {
   const pc = s.pendingCombat!;
   markSpentIfEmpty(pc.attacker);
   markSpentIfEmpty(pc.defender);
-  // Combat runs until one side is defeated or BOTH are exhausted.
+  // Combat runs until one side is defeated or BOTH are exhausted. A hard round
+  // cap is a livelock guard (e.g. draw effects refilling a hand forever while
+  // the foe is already exhausted and no damage can be dealt).
+  if (pc.round > 150) {
+    return endCombat(s, cat, 'standoff', 'combat stalled (round limit)');
+  }
   if (pc.attacker.exhausted && pc.defender.exhausted) {
     return endCombat(s, cat, 'standoff', 'both combatants exhausted');
   }
