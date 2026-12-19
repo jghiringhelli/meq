@@ -31,4 +31,16 @@ describe('Anticipate', () => {
     expect(s.pendingChoice?.kind).toBe('combat-card');
     expect(s.pendingChoice!.prompt).toContain('faceup (Anticipate)');
   });
+  it('when the foe plays Anticipate, the hero plays first and Sauron sees that card faceup', () => {
+    let s = freshGame();
+    s.humanSide = 'Sauron';
+    const hero = s.heroes[0];
+    s = beginCombat(s, cat, hero.id, 'mon-snaga', hero.location);
+    if (s.pendingChoice?.kind === 'combat-prep') s = resolveChoice(s, cat, s.pendingChoice.options[0].id);
+    expect(s.pendingChoice?.kind).toBe('combat-card');
+    s.pendingCombat!.carry = { attacker: [], defender: [{ oppRevealFirst: true }] };
+    s = resolveChoice(s, cat, s.pendingChoice!.options[0].id);
+    expect(s.pendingChoice?.kind).toBe('combat-defender');
+    expect(s.pendingChoice!.prompt).toContain('faceup (Anticipate)');
+  });
 });

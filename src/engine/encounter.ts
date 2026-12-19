@@ -529,7 +529,7 @@ export function planEncounter(
         if (atom.pick !== undefined || !humanSauron) return null;
         const two = peekCorruption(s, 2);
         if (two.length < 2) return null;
-        const d = sauronPick('Choose the Corruption card the hero receives (the other is discarded):', two.map((id) => cat.corruption[id]?.name ?? id));
+        const d = sauronPick('Choose the Corruption card the hero receives (the other is discarded):', two.map((id) => `${cat.corruption[id]?.name ?? id} — ${cat.corruption[id]?.ability ?? ''} (cost ${cat.corruption[id]?.cost ?? 0} favor)`));
         return d === null ? 'pending' : [{ ...atom, pick: d }];
       }
       case 'addInfluence': {
@@ -1011,7 +1011,7 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
       if (!all.length) return 'no minion on the board to command';
       all.sort((a, b) => graphDistance(cat, a.loc, hero.location) - graphDistance(cat, b.loc, hero.location));
       const pick = all.find((m) => m.id === atom.minion) ?? all[0];
-      if (pick.loc === hero.location) { hero.forcedFoe = pick.id; return `${cat.minions[pick.id].name} is already here and attacks`; }
+      if (pick.loc === hero.location) { hero.forcedFoe = pick.id; hero.keepTurnOnFoeFail = true; return `${cat.minions[pick.id].name} is already here and attacks`; }
       const steps = (cat.minions[pick.id]?.effectKey === 'minion-double-move' || cat.minions[pick.id]?.effectKey === 'minion-return-morgul') ? 2 : 1;
       let loc = pick.loc;
       for (let i = 0; i < steps && loc !== hero.location; i++) {
@@ -1020,7 +1020,7 @@ export function applyAtom(s: GameState, cat: Catalog, heroId: HeroId, atom: Atom
       const from = s.map.minionsAt![pick.loc];
       from.splice(from.indexOf(pick.id), 1);
       (s.map.minionsAt![loc] ||= []).push(pick.id);
-      if (loc === hero.location) { hero.forcedFoe = pick.id; return `${cat.minions[pick.id].name} moves in and attacks`; }
+      if (loc === hero.location) { hero.forcedFoe = pick.id; hero.keepTurnOnFoeFail = true; return `${cat.minions[pick.id].name} moves in and attacks`; }
       return `${cat.minions[pick.id].name} advances toward the hero`;
     }
     case 'spawnMonster': {

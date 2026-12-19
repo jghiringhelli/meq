@@ -214,6 +214,8 @@ function choosePrepOption(
   s: GameState, cat: Catalog, options: { id: string }[], ctx: CombatContext, w: CombatWeights,
 ): string {
   const baseStrength = s.pendingCombat!.attacker.strength;
+  // An empty hand means exhaustion from round one: draw as much as agility allows.
+  if (!s.pendingCombat!.attacker.hand.length && s.pendingCombat!.attacker.deck.length) return options[options.length - 1].id;
   // With no card to play the hero is exhausted from the first round and just
   // absorbs the foe's cards: score that as several rounds of passing, never as
   // a free 0 (which made "keep all agility as strength" look better than any

@@ -2,7 +2,7 @@
 // Shipwright: gain a Boat, and MAY move to Belfalas (then encounter it).
 import { describe, it, expect } from 'vitest';
 import { cat, freshGame } from './helpers';
-import { heroExplore, resolveTreeDecision, heroRest, newGame, revealEncounter } from '../src/engine/game';
+import { heroExplore, resolveTreeDecision, heroRest, newGame, revealEncounter, resolveChoice } from '../src/engine/game';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { moveHero } from '../src/engine/mechanics';
@@ -43,6 +43,7 @@ describe('beta feedback 3', () => {
 
   it('Corruption is cleansed by the Rest step in any legal location, not only a Haven', () => {
     const s = freshGame();
+    s.humanSide = 'Sauron' as never;
     const hero = s.heroes[0];
     const cardId = Object.keys(cat.corruption)[0];
     const start = Object.values(cat.locations).find((l) => l.kind !== 'haven' && l.kind !== 'stronghold')!.id;
@@ -57,6 +58,30 @@ describe('beta feedback 3', () => {
     hero.restedThisTurn = false;
     hero.hasMovedThisTurn = false;
     expect(heroRest(s, cat, hero.id).heroes[0].corruptionCards ?? []).toHaveLength(0);
+  });
+
+  it('a human hero chooses which Corruption card Rest discards', () => {
+    let s = freshGame();
+    s.humanSide = 'Hero' as never;
+    const hero = s.heroes[0];
+    const [a, b] = Object.keys(cat.corruption).filter((id) => (parseInt(cat.corruption[id].cost ?? '0', 10) || 0) > 0).slice(0, 2);
+    const start = Object.values(cat.locations).find((l) => l.kind !== 'haven' && l.kind !== 'stronghold')!.id;
+    moveHero(s, hero.id, start);
+    s.map.monstersAt[start] = [];
+    s.map.minionsAt = {};
+    hero.corruptionCards = [a, b];
+    hero.corruption = 2;
+    hero.favor = 9;
+    s.phase = 'HeroActions';
+    hero.actionsRemaining = 2;
+    hero.restedThisTurn = false;
+    hero.hasMovedThisTurn = false;
+    s = heroRest(s, cat, hero.id);
+    expect(s.pendingChoice?.kind).toBe('rest-cleanse');
+    expect(s.heroes[0].corruptionCards).toHaveLength(2);
+    s = resolveChoice(s, cat, b);
+    expect(s.heroes[0].corruptionCards).toEqual([a]);
+    expect(s.heroes[0].restedThisTurn).toBe(true);
   });
 
   it('every Peril/Mission art file shows the card it is mapped to (OCR cache)', () => {

@@ -1,7 +1,7 @@
 // Orchestrator: the public engine surface tying phases + combat + choices.
 import type { Catalog, GameState, HeroId, MonsterId } from './types';
 import { beginCombat, resolveCombatChoice, resolveDefenderChoice, resolveSauronDraw, resolvePreparation, resolveUrukChoice, resolveDeclareChoice } from './combat';
-import { spendActionForCombat } from './phases';
+import { spendActionForCombat, resolveRestCleanse } from './phases';
 import { resolveQuestRewardChoice, raiseQuestSauronChoice, resolveQuestSauronChoice } from './quests';
 import { resolveSurveyChoice } from './economy';
 import { clone, moveHero, advanceLeftmostMarker, resolveTrainingChoice, resolveHavenChoice, raiseHavenChoice } from './mechanics';
@@ -64,6 +64,8 @@ export function resolveChoice(state: GameState, cat: Catalog, optionId: string):
       raiseHavenChoice(s, cat);
       return s;
     }
+    case 'rest-cleanse':
+      return resolveRestCleanse(cleared, cat, ch.id, optionId);
     case 'haven-tie': {
       const s = clone(cleared);
       resolveHavenChoice(s, cat, optionId);
