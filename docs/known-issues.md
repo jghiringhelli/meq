@@ -39,3 +39,13 @@ Most items from the pre-launch audit are fixed (token discard and refill, event 
 - Reveals are per token: faces a hero already saw stay up; tokens that arrive afterwards stay face-down.
 - The full redacted state, including the log, is resent on every change.
 - A Sauron disconnect keeps his seat (and his open decisions) on hold for the 3-minute grace period; afterwards the AI answers any open Sauron decision. A kicked player's seat is also held for that grace period.
+
+## Beta feedback pass 3
+
+- Fixed: Perils/hero-mission art was mapped by vmod order, not by card (e.g. The Weakness of Men showed the Trapped art). `scripts/match-art-ocr.py` now remaps encounters/perils/events/missions by OCR (needs `pip install winocr`; run after `extract-art.py`; cache in `scripts/.art-ocr-cache.json`).
+- Fixed: Cleanse is only part of the Rest step (any legal Rest); the standalone Haven Cleanse action is gone.
+- Fixed: a human hero exploring an event quest now gets its printed choices (Cirdan's optional move to Belfalas).
+- Fixed: the Encounter step always resolves the lowest-priority applicable card (no player choice).
+- Fixed: the Explore button/quick button are now labelled Encounter (Explore is part of Travel; the Encounter step is separate).
+- Fixed: the Monsters in the East starting plot is placed at the Sea of Udun (counterable, shown on the locator).
+- Known: Rest auto-picks which Corruption card to discard (cheapest affordable) instead of asking a human.

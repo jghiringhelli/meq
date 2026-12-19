@@ -16,7 +16,7 @@ import {
   heroExplore, resolveEncounter, chooseEncounter, revealEncounter, dismissReveal,
   dismissCombatSummary,
   heroDarkPath, heroRetrieveFavor, heroConsultCharacter, heroCompleteQuest,
-  heroDiscardPlot, heroCleanseCorruption, heroTradeFavor, heroTradeItem, heroTradeQuest, heroSurvey, resolveCombatOrPeril,
+  heroDiscardPlot, heroTradeFavor, heroTradeItem, heroTradeQuest, heroSurvey, resolveCombatOrPeril,
   resolveShadowReaction, resolveTreeDecision,
   sauronStoryStep, sauronResolveEvents, sauronEndActionStep,
   sauronPlayPlot, sauronDiscardPlot, sauronBeginAction, sauronPlaceInfluence, sauronExtractInfluence, sauronConfirmInfluence, sauronBankInfluence,
@@ -42,7 +42,6 @@ export type Action =
   | { t: 'consult'; heroId: HeroId; character: string; choice: 'favor' | 'ability' }
   | { t: 'completeQuest'; heroId: HeroId }
   | { t: 'discardPlot'; heroId: HeroId }
-  | { t: 'cleanse'; heroId: HeroId }
   | { t: 'tradeFavor'; heroId: HeroId; toId: HeroId; n: number }
   | { t: 'tradeItem'; heroId: HeroId; toId: HeroId; item: string }
   | { t: 'tradeQuest'; heroId: HeroId; toId: HeroId; cardId: string }
@@ -124,7 +123,6 @@ function applyActionRaw(state: GameState, cat: Catalog, action: Action): GameSta
     case 'consult': return heroConsultCharacter(state, cat, action.heroId, action.character, action.choice);
     case 'completeQuest': return heroCompleteQuest(state, cat, action.heroId);
     case 'discardPlot': return heroDiscardPlot(state, cat, action.heroId);
-    case 'cleanse': return heroCleanseCorruption(state, cat, action.heroId);
     case 'tradeFavor': return heroTradeFavor(state, cat, action.heroId, action.toId, action.n);
     case 'tradeItem': return heroTradeItem(state, cat, action.heroId, action.toId, action.item);
     case 'tradeQuest': return heroTradeQuest(state, cat, action.heroId, action.toId, action.cardId);

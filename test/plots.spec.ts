@@ -58,6 +58,7 @@ describe('plots — location resolution fallback (regression)', () => {
   it('a hero cannot counter a plot from an unrelated plot-slot location', () => {
     const p = plots.find((x) => x.id === 'gollum-is-captured')!;
     const s = freshGame();
+    s.sauron.activePlots = []; // drop the starting plot (it also sits at Sea of Udun)
     applyPlotCard(s, cat, p, 0);
     // Lothlorien is a plot-slot location, but not where this plot is placed.
     const hero = s.heroes[s.activeHeroIndex];

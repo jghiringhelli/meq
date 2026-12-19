@@ -4,7 +4,7 @@ import { loadCatalog } from './data/loadAssets';
 import type { Catalog, CombatSummary, GameState, HeroId, MonsterId, Side } from './engine/types';
 import {
   newGame, legalMoves, engageableMonsters, canExplore,
-  favorHere, charactersHere, plotHere, canCleanse, canDarkPath, canCompleteQuest, otherHeroesHere,
+  favorHere, charactersHere, plotHere, canDarkPath, canCompleteQuest, otherHeroesHere,
   canDiscardPlot, plotCounterCost,
   canSurvey, moveTargets as moveTargetsFor, sauronCommandTargets, moveOptions, resolveChoice,
 } from './engine/game';
@@ -735,7 +735,6 @@ export default function App() {
   const doConsult = (c: string, choice: 'favor' | 'ability') => dispatch({ t: 'consult', heroId: activeHero.id, character: c, choice });
   const doQuest = () => dispatch({ t: 'completeQuest', heroId: activeHero.id });
   const doDiscardPlot = () => dispatch({ t: 'discardPlot', heroId: activeHero.id });
-  const doCleanse = () => dispatch({ t: 'cleanse', heroId: activeHero.id });
   const doTradeFavor = (from: string, to: string, n: number) => dispatch({ t: 'tradeFavor', heroId: from, toId: to, n });
   const doTradeItem = (from: string, to: string, item: string) => dispatch({ t: 'tradeItem', heroId: from, toId: to, item });
   const doTradeQuest = (from: string, to: string, cardId: string) => dispatch({ t: 'tradeQuest', heroId: from, toId: to, cardId });
@@ -748,14 +747,13 @@ export default function App() {
     plotHere: inHeroActions ? plotHere(state, cat, activeHero.id) : false,
     canDiscardPlot: inHeroActions ? canDiscardPlot(state, cat, activeHero.id) : false,
     plotCost: inHeroActions ? plotCounterCost(state, cat, activeHero.id) : undefined,
-    canCleanse: inHeroActions ? canCleanse(state, cat, activeHero.id) : false,
     canDarkPath: inHeroActions ? canDarkPath(state, activeHero.id) : false,
     canQuest: !!canQuestHere,
     tradeTargets: inHeroActions ? otherHeroesHere(state, activeHero.id).map((h) => h.id) : [],
     canSurvey: inHeroActions ? canSurvey(state, cat, activeHero.id) : false,
     onSurvey: doSurvey,
     onDarkPath: doDarkPath, onRetrieveFavor: doRetrieveFavor, onConsult: doConsult,
-    onQuest: doQuest, onDiscardPlot: doDiscardPlot, onCleanse: doCleanse, onTradeFavor: doTradeFavor, onTradeItem: doTradeItem, onTradeQuest: doTradeQuest,
+    onQuest: doQuest, onDiscardPlot: doDiscardPlot, onTradeFavor: doTradeFavor, onTradeItem: doTradeItem, onTradeQuest: doTradeQuest,
   };
 
   // Once the hero has taken his turn-ending action (Explore, Rest, etc.),
@@ -859,7 +857,7 @@ export default function App() {
       }
       if (canQuestHere) return { label: 'Complete quest ▶', run: doQuest };
     }
-    if (exploreHere) return { label: 'Explore ▶', run: doExplore };
+    if (exploreHere) return { label: 'Encounter ▶', run: doExplore };
     return null;
   };
   const heroStep = nextHeroStep();

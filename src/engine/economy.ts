@@ -11,7 +11,7 @@ import { adjacentLocations } from './sauronPlay';
 import { revealMonsters } from './encounter';
 import { completeCurrentQuest, questTaskReadyHere } from './quests';
 import {
-  gainCorruption, cleanseAtRest, corruptionBlocksSocial, grantFavor,
+  gainCorruption, corruptionBlocksSocial, grantFavor,
 } from './corruption';
 
 function requireHeroTurn(state: GameState, cat: Catalog, heroId: HeroId): HeroState {
@@ -90,18 +90,6 @@ export function canDiscardPlot(state: GameState, cat: Catalog, heroId: HeroId): 
 export function canDarkPath(state: GameState, heroId: HeroId): boolean {
   const h = heroAt(state, heroId);
   return h.corruption <= 3 && !h.darkPathUsedThisTurn;
-}
-
-export function canCleanse(state: GameState, cat: Catalog, heroId: HeroId): boolean {
-  const h = heroAt(state, heroId);
-  const held = h.corruptionCards ?? [];
-  if (cat.locations[h.location]?.kind !== 'haven') return false;
-  if (held.length) {
-    // Faithful: cleanse costs the printed favor cost of a held card.
-    return held.some((id) => h.favor >= (parseInt(cat.corruption[id]?.cost ?? '0', 10) || 0));
-  }
-  // Legacy numeric-only state: fall back to the flat cost.
-  return h.corruption > 0 && h.favor >= CLEANSE_COST;
 }
 
 export function otherHeroesHere(state: GameState, heroId: HeroId): HeroState[] {
@@ -363,24 +351,6 @@ export function heroTradeQuest(state: GameState, cat: Catalog, fromId: HeroId, t
     qa[card.target].push(toId);
   }
   log(s, 'hero-trade', fromId, `gave quest ${card.name} to ${toId}`);
-  return s;
-}
-
-/** Cleanse: at a haven, pay favor to discard one Corruption card. */
-export function heroCleanseCorruption(state: GameState, cat: Catalog, heroId: HeroId): GameState {
-  const s = clone(state);
-  const hero = requireHeroTurn(s, cat, heroId);
-  if (!canCleanse(s, cat, heroId)) throw new Error('Cannot cleanse corruption here');
-  if (hero.corruptionCards?.length) {
-    const removed = cleanseAtRest(s, cat, heroId);
-    if (!removed) throw new Error('Cannot afford to cleanse any held Corruption card');
-    log(s, 'hero-cleanse', heroId, `cleansed ${cat.corruption[removed]?.name ?? removed} (favor ${hero.favor})`);
-  } else {
-    // Legacy numeric-only fallback.
-    hero.favor -= CLEANSE_COST;
-    hero.corruption = Math.max(0, hero.corruption - 1);
-    log(s, 'hero-cleanse', heroId, `cleansed 1 corruption (${hero.corruption} left, favor ${hero.favor})`);
-  }
   return s;
 }
 

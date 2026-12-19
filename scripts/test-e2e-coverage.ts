@@ -130,7 +130,8 @@ function combos<T>(arr: T[], k: number): T[][] {
   return [...combos(tail, k - 1).map((c) => [head, ...c]), ...combos(tail, k)];
 }
 const allCombos: HeroId[][] = [1, 2, 3].flatMap((k) => combos(heroIds, k));
-const SEEDS = (process.argv.includes('--fast') ? [1, 7] : [1, 7, 13, 42]);
+const seedArg = process.argv.find((a) => a.startsWith('--seeds='));
+const SEEDS = seedArg ? seedArg.slice(8).split(',').map(Number) : (process.argv.includes('--fast') ? [1, 7] : [1, 7, 13, 42]);
 
 console.log(`Simulating ${allCombos.length} hero combos x ${SEEDS.length} seeds = ${allCombos.length * SEEDS.length} games...\n`);
 
@@ -140,7 +141,9 @@ const perSize: Record<number, { hero: number; sauron: number; n: number }> = {};
 
 for (const ids of allCombos) {
   for (const seed of SEEDS) {
-    const r = runGame(ids, seed);
+    const t0 = Date.now(); const r = runGame(ids, seed);
+    if (Date.now() - t0 > 20000) console.log('SLOW ' + ids.join('+') + ' seed ' + seed + ' ' + (Date.now() - t0) + 'ms');
+    if (r.winner === 'unfinished') console.log(`UNFINISHED: ${ids.join('+')} seed ${seed} (turn ${r.turns})`);
     tally[r.winner] = (tally[r.winner] ?? 0) + 1;
     totTurns += r.turns; totBouts += r.bouts; games++;
     const size = ids.length;

@@ -46,7 +46,7 @@ export function buildBlocks(state: GameState): Block[] {
       steps: [
         { label: 'Rest', tip: 'Optional: recover life. Rest must happen before Travel.', current: !moved && !enc },
         { label: 'Travel', tip: 'Move along paths; foes and peril may interrupt.', current: moved && !enc },
-        { label: 'Encounter', tip: 'Explore the location (final step of the turn).', current: enc },
+        { label: 'Encounter', tip: 'Draw 3 Encounter cards for your location and resolve the lowest-priority one that applies (final step of the turn).', current: enc },
       ],
     },
   ];

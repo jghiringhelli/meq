@@ -1452,7 +1452,7 @@ export function describeHeroAction(s: GameState, cat: Catalog, heroId: HeroId, r
   const here = loc(hero.location);
   switch (act.kind) {
     case 'move': return `${name} travels from ${here} to ${loc(act.to)}.`;
-    case 'explore': return `${name} explores ${here} (draws Encounter cards).`;
+    case 'explore': return `${name} goes to the Encounter step at ${here} (draws Encounter cards).`;
     case 'engage': {
       const foe = cat.monsters[act.monsterId]?.name ?? cat.minions[act.monsterId]?.name ?? 'a foe';
       return `${name} engages ${foe} at ${here}.`;

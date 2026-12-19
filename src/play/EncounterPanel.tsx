@@ -36,7 +36,7 @@ export default function EncounterPanel({ state, cat, onResolve, onChoose, onReve
             {applicable.length === 0
               ? 'None of these apply here — a moment of respite.'
               : multi
-                ? 'More than one card applies — choose which to resolve.'
+                ? 'More than one card applies — the one with the lowest priority number resolves.'
                 : 'The highlighted card resolves. Read it, then confirm.'}
           </p>
           <div className="enc-tray-cards">
@@ -45,26 +45,24 @@ export default function EncounterPanel({ state, cat, onResolve, onChoose, onReve
               const applies = applicable.includes(id);
               const isChosen = id === pe.cardId;
               const art = encounterArt(id);
-              const cls = `enc-tray-card${applies ? ' applies' : ' dim'}${isChosen && !multi ? ' chosen' : ''}`;
+              const cls = `enc-tray-card${applies ? ' applies' : ' dim'}${isChosen ? ' chosen' : ''}`;
               return (
                 <button
                   key={`${id}:${i}`}
                   className={cls}
-                  disabled={readOnly || !(multi && applies)}
-                  onClick={() => { if (multi && applies) onReveal(id); }}
-                  title={multi && applies ? 'Choose this card' : ''}
+                  disabled
                 >
                   {art && <img className="enc-tray-art" src={art} alt="" />}
                   <div className="enc-tray-body">
                     <div className="enc-tray-name">{enc?.name ?? id}</div>
                     <div className="enc-tray-text">{enc?.effect || <em>No mechanical effect.</em>}</div>
-                    {applies && <span className="enc-tray-badge">applies</span>}
+                    {applies && <span className="enc-tray-badge">{isChosen && multi ? 'resolves (lowest priority)' : 'applies'}</span>}
                   </div>
                 </button>
               );
             })}
           </div>
-          {!multi && (
+          {(
             <button
               className="primary enc-tray-ok"
               disabled={readOnly}

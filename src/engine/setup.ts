@@ -184,7 +184,7 @@ function seedStartingPlot(state: GameState, cat: Catalog, interactiveSetup: bool
   const advance = chosen.advance ?? 1;
   (state.sauron.activePlots ||= []).push({
     eventId: chosen.id, step: chosen.track.length,
-    location: (chosen.affects || undefined) as never,
+    location: (chosen.affects || locByName(cat, chosen.affectsText) || undefined) as never,
   });
   // Follow the plot's "Setup" instruction: seed Sauron's initial influence onto
   // the board (N per Shadow Stronghold, M in extension, K in the Shadow Pool).
