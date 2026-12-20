@@ -787,6 +787,15 @@ function planConsult(s: GameState, cat: Catalog, hero: HeroState): HeroAction | 
   return null;
 }
 
+function planAlwaysConsult(s: GameState, cat: Catalog, hero: HeroState, rng: Rng): HeroAction | null {
+  if (corruptionBlocksSocial(cat, hero)) return null;
+  for (const c of charactersHere(s, hero.id)) {
+    if (consultWouldCorrupt(s, c)) continue;
+    return { kind: 'consult', character: c, choice: pickConsultChoice(s, cat, hero, c, rng) };
+  }
+  return null;
+}
+
 /** True when Sauron has an active plot the heroes ought to break but this hero
  *  can't yet afford — a cue to go earn favor (explore) rather than idle. */
 function urgentUnaffordablePlot(s: GameState, cat: Catalog, hero: HeroState): boolean {
@@ -1157,6 +1166,10 @@ export const missionAware: HeroStrategy = {
     // breaking plots is the win path — pursue it before mission-specific play
     const plot0 = planPlotCounter(s, cat, hero);
     if (plot0 && (plot0.kind === 'counter-plot' || plot0.kind === 'trade-favor')) return plot0;
+    // A Character at the hero's location is always worth consulting (2 favor or a one-shot
+    // ability); the only reasons to pass are an Isolated hero or a Character whose consult would corrupt him.
+    const consultNow = planAlwaysConsult(s, cat, hero, rng);
+    if (consultNow) return consultNow;
     // Commitment: a hero already under way keeps his destination (and the route he
     // sized up when he left) until the plot is gone or he arrives. The go / recover-
     // first call is made ONCE, before departing, on the cards the trip will burn —
