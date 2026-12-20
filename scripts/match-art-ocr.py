@@ -1,4 +1,4 @@
-"""Re-map ordered card art (encounters, perils, events, missions) to catalog ids by OCR.
+"""Re-map ordered card art (encounters, perils, events, missions, shadow, corruption) to catalog ids by OCR.
 
 extract-art.py maps these decks by vmod *order*, which is not the catalog order, so art and
 text can disagree. This script OCRs each image (Windows OCR via `pip install winocr`),
@@ -89,11 +89,15 @@ def main():
     ev_d = load("events.json")
     ev = ev_d.get("events") or ev_d.get("cards")
     ms = load("missions.json")
+    sh = load("shadow.json")["cards"]
+    co = load("corruption.json")["cards"]
 
     decks = {
         "encounters": (files_matching(r"en[A-H]\d+\.jpg$"), [(c["id"], c["name"], c.get("effect")) for c in enc]),
         "perils": (files_matching(r"peril\d+\.jpg$"), [(c["id"], c["name"], c.get("effect")) for c in per]),
         "events": (files_matching(r"event(I|II|III)\d+\.jpg$"), [(c["id"], c["name"], c.get("text")) for c in ev]),
+        "shadow": (files_matching(r"shadow\d+\.jpg$"), [(c["id"], c["name"], c.get("effect")) for c in sh]),
+        "corruption": (files_matching(r"corruption\d+\.jpg$"), [(c["id"], c["name"], c.get("ability")) for c in co]),
         "heroMissions": (files_matching(r"hero_mission\d+\.jpg$"), [(c["id"], c["name"], c.get("text")) for c in ms["heroMissions"]]),
         "sauronMissions": (files_matching(r"sauron_mission\d+\.jpg$"), [(c["id"], c["name"], c.get("text")) for c in ms["sauronMissions"]]),
     }

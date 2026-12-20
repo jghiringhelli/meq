@@ -58,3 +58,8 @@ Most items from the pre-launch audit are fixed (token discard and refill, event 
 - Corruption choices (Sauron picking one of two, hero Rest cleanse) now show each card's effect and cost.
 - Hero AI with an empty hand now spends Preparation agility on drawing cards.
 - Not reproduced / need a log: #5 (move into a monster location without combat; if Sauron chose Peril the foe stays and ambushes next turn, which is by the rules), #6 (AI skipped a consult), #7 (Anticipate played by the foe works in the engine; the hero's faceup card is only shown in Sauron's prompt).
+
+## Beta feedback pass 5
+
+- Hero AI now always consults a Character at its location (favor or ability) unless Isolated or the consult would corrupt it.
+- OCR art remap extended to shadow (6 fixed) and corruption cards. Combat cards and plots are still unaudited.
