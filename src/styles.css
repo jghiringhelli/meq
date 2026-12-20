@@ -909,3 +909,4 @@ button.tiny { padding: 0.1rem 0.45rem; font-size: 0.72rem; }
   .app-header button { padding: 0.3rem 0.5rem; font-size: 0.78rem; }
   .toaster { left: 12px; right: 12px; bottom: 76px; max-width: none; }
 }
+.cb-faceup { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
