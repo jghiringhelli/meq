@@ -393,6 +393,20 @@ export default function CombatBoard({ state, cat, onChoose, sauronView }: Props)
             {ch && onChoose && (
               <div className={`cb-choice ${ch.kind === 'combat-prep' ? 'prep' : 'hand'}`}>
                 <p className="cb-prompt">{ch.prompt}</p>
+                {(() => {
+                  // Anticipate: the opponent's card is already on the table, faceup.
+                  const up = ch.kind === 'combat-defender' && pc.carry?.defender.some((m) => m.oppRevealFirst) && pc.heroPick?.card
+                    ? { card: pc.heroPick.card, owner: combatantOwnerKey(cat, hero.refId), who: hero.name }
+                    : ch.kind === 'combat-card' && pc.carry?.attacker.some((m) => m.oppRevealFirst) && pc.preDefender?.card
+                      ? { card: pc.preDefender.card, owner: combatantOwnerKey(cat, foe.refId), who: foe.name }
+                      : null;
+                  return up?.card ? (
+                    <div className="cb-faceup">
+                      <span className="muted">Anticipate — {up.who}'s card, faceup:</span>
+                      <CardFace cat={cat} card={up.card} ownerRef={up.owner} kind={ch.kind === 'combat-defender' ? 'atk' : 'def'} />
+                    </div>
+                  ) : null;
+                })()}
                 <div className="cb-options">
                   {ch.options.map((o, i) => {
                     const card = cat.combatCards[o.id];
