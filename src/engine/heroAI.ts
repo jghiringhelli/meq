@@ -787,12 +787,29 @@ function planConsult(s: GameState, cat: Catalog, hero: HeroState): HeroAction | 
   return null;
 }
 
+/** A tainted consult costs 1 Corruption, still worth it when its 2 favor lets the hero
+ *  break a plot he otherwise cannot afford and that plot is far along its marker track. */
+function taintedConsultBreaksPlot(s: GameState, cat: Catalog, hero: HeroState): boolean {
+  if (hero.corruption >= 3) return false;
+  const st = s.story.sauron ?? { yellow: 0, red: 0, black: 0 };
+  return worthyPlots(s, cat).some((e) => {
+    const plot = cat.plots.find((p) => p.id === e.eventId);
+    if (!plot) return false;
+    const cost = plot.favorToCounter ?? 2;
+    const marker = (plot.marker ?? 'red') as 'yellow' | 'red' | 'black';
+    return hero.favor < cost && hero.favor + 2 >= cost && (st[marker] ?? 0) >= STAGE_III - 4;
+  });
+}
+
 function planAlwaysConsult(s: GameState, cat: Catalog, hero: HeroState, rng: Rng): HeroAction | null {
   if (corruptionBlocksSocial(cat, hero)) return null;
-  for (const c of charactersHere(s, hero.id)) {
+  const chars = charactersHere(s, hero.id);
+  for (const c of chars) {
     if (consultWouldCorrupt(s, c)) continue;
     return { kind: 'consult', character: c, choice: pickConsultChoice(s, cat, hero, c, rng) };
   }
+  const tainted = chars.find((c) => consultWouldCorrupt(s, c));
+  if (tainted && taintedConsultBreaksPlot(s, cat, hero)) return { kind: 'consult', character: tainted, choice: 'favor' };
   return null;
 }
 

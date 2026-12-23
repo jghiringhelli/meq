@@ -93,4 +93,23 @@ describe('beta feedback 4', () => {
     s = applyAction(s, cat, { t: 'choice', optionId: 'qr:beravor:favor:2' });
     expect(s.pendingChoice).toBeFalsy();
   });
+
+  it('the hero AI accepts a corrupting consult only when its favor lets him break an advanced plot', () => {
+    const s = freshGame();
+    s.humanSide = 'Sauron' as never;
+    const hero = s.heroes[0];
+    s.map.charactersAt = { [hero.location]: ['Dain II'] };
+    s.sauron.activePlots = [{ eventId: 'a-dark-messenger' } as never];
+    s.phase = 'HeroActions';
+    hero.actionsRemaining = 2;
+    hero.corruption = 0;
+    const plot = cat.plots.find((p) => p.id === 'a-dark-messenger')!;
+    const cost = plot.favorToCounter ?? 2;
+    hero.favor = Math.max(0, cost - 2);
+    s.story.sauron = { yellow: 0, red: 0, black: 0 };
+    s.story.sauron[(plot.marker ?? 'red') as 'red'] = 99;
+    expect(missionAware.heroAction(s, cat, hero.id, mulberry32(3)).kind).toBe('consult');
+    hero.corruption = 3;
+    expect(missionAware.heroAction(s, cat, hero.id, mulberry32(3)).kind).not.toBe('consult');
+  });
 });
