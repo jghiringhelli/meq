@@ -102,7 +102,7 @@ function applyActionRaw(state: GameState, cat: Catalog, action: Action): GameSta
   if (state.pendingPerilPick && action.t !== 'choosePeril') {
     throw new Error('Sauron must choose which Peril resolves first');
   }
-  if (state.sauronCombatInfluence && !['sauronCombatInfluence', 'dismissCombatSummary', 'dismissReveal'].includes(action.t)) {
+  if (state.sauronCombatInfluence && !['sauronCombatInfluence', 'choice', 'dismissCombatSummary', 'dismissReveal'].includes(action.t)) {
     throw new Error('Sauron must place his combat influence first');
   }
   switch (action.t) {

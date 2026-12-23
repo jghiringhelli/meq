@@ -635,7 +635,7 @@ export default function App() {
   // share the same extension-rule legality (engine/influence.ts).
   const placingSetup = iControlSauron && !!state.setupInfluencePending && state.setupInfluencePending.remaining > 0;
   const placingAction = iControlSauron && state.phase === 'SauronMinions' && state.sauronPending?.track === 'influence' && state.sauronPending.remaining > 0;
-  const placingCombat = iControlSauron && !!state.sauronCombatInfluence && !state.pendingChoice;
+  const placingCombat = iControlSauron && !!state.sauronCombatInfluence;
   const placeInfluenceTargets = placingSetup || placingAction || placingCombat ? placementTargets(state, cat) : undefined;
   const doPlaceInfluence = (loc: string) =>
     dispatch({ t: placingCombat ? 'sauronCombatInfluence' : placingSetup ? 'setupPlaceInfluence' : 'sauronPlaceInfluence', loc } as Action);
