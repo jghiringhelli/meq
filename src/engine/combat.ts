@@ -342,7 +342,7 @@ export function resolveSauronDraw(state: GameState, cat: Catalog, optionId: stri
 /** Place one owed combat influence token on a legal extension location. */
 export function sauronCombatPlaceInfluence(state: GameState, cat: Catalog, loc: LocationId): GameState {
   const p = state.sauronCombatInfluence;
-  if (!p || state.pendingChoice || p.remaining <= 0 || !canPlaceInfluence(state, cat, loc)) return state;
+  if (!p || p.remaining <= 0 || !canPlaceInfluence(state, cat, loc)) return state;
   const s = clone(state);
   if (placeInfluenceAction(s, cat, loc, 1) <= 0) return state;
   log(s, 'combat', 'Sauron', `${p.note} — ${cat.locations[loc]?.name ?? loc} (now ${influenceAt(s, loc)})`);
